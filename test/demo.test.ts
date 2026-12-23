@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { createSession } from "../src/agent.ts";
 import { TASKS } from "../src/tasks.ts";
@@ -47,7 +47,9 @@ describe("static build", () => {
     assert.equal(second.turn, 2);
     assert.equal(second.check.correct, true);
     assert.equal((await api.chat({ mode: "before", message: "hello" })).check, null);
-    assert.equal(JSON.parse(readFileSync("dist-static/results.json", "utf8")).meta.isMockModel, true);
+    // A published real run is shipped as is; without one the build makes a mock run and labels it.
+    const published = existsSync("docs/results.json") ? JSON.parse(readFileSync("docs/results.json", "utf8")).meta.isMockModel : true;
+    assert.equal(JSON.parse(readFileSync("dist-static/results.json", "utf8")).meta.isMockModel, published);
   });
 
   it("summarises how the two versions differ", async () => {
