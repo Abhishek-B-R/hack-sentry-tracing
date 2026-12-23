@@ -152,7 +152,7 @@ if (outcome.error) span.setStatus({ code: SPAN_STATUS_ERROR, message: "internal_
 
    The split is done by character share and scaled to the real token count from the endpoint, so the six numbers add up to `gen_ai.usage.input_tokens`.
 
-   One catch: I first named these `agent.context.tokens.*`, and after the benchmark none of the six was on any span in Sentry. My other `agent.*` attributes had arrived. It turned out every custom attribute of mine with "tokens" in its name was missing, while ones like `agent.tool.result_chars` were fine. I renamed them to `agent.context.size.*`, sent one more trace, and they showed up. The splits quoted below come from the benchmark results file, where the harness records the same figures for the benchmark run. The screenshot of the attributes in Sentry is from a trace sent after the rename.
+   One catch, told in full under "What I did not expect" below: under their first names these attributes never reached Sentry. The splits quoted below come from the benchmark results file, where the harness records the same figures. The screenshot of them in Sentry is from a trace sent after I renamed them.
 
 2. *What the model was told when a tool failed.* `gen_ai.tool.call.result` holds exactly the text handed back to the model. A second attribute, `agent.tool.error_message`, holds what actually went wrong. I assumed those would always be the same thing.
 
@@ -298,7 +298,7 @@ I want to be honest about the scale here. Next to model calls with a median of a
 
 #### What I did not expect
 
-Sentry dropped some of my attributes without a word. After the benchmark, the six context attributes were missing from every span, and so were two run totals. Everything else under `agent.*` was there. What the missing ones had in common was the word "tokens" in the name. I renamed them, sent one more trace, and they arrived. I never got an error or a warning for it, which is a little funny in a post about silent failures.
+Some of my attributes never showed up in Sentry. I had first named the six context attributes `agent.context.tokens.*`. After the benchmark they were missing from every span, and so were two run totals. Everything else under `agent.*` was there. What the missing ones had in common was the word "tokens" in the name. I renamed them to `agent.context.size.*`, sent one more trace, and they arrived. I have not found out where they were dropped. I never got an error or a warning for it, which is a little funny in a post about silent failures.
 
 ### 3. How I fixed it
 
