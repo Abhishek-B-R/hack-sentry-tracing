@@ -1,22 +1,5 @@
-<!--
-DRAFT. Read this block, then delete it before publishing.
-
-How placeholders work:
-  [[N-xx: ...]]     a number or value you copy from your own run or from Sentry
-  [[SHOT-xx: ...]]  a Sentry screenshot you take and upload to DEV
-  [[TODO: ...]]     a sentence you write yourself
-  [[CHECK: ...]]    a claim that depends on how your model behaved; keep, edit or delete it
-
-OWNER-TODO.md says where every placeholder comes from, in order.
-
-Rules for filling this in:
-  1. Never type a number that you did not read off your own run or your own Sentry project.
-  2. If a trace does not show what the sentence around a placeholder says, rewrite the sentence. The post must describe your traces, not this draft.
-  3. Before publishing, search for "[[" and make sure nothing is left.
--->
-
 ---
-title: "[[TODO: pick one title from the list at the bottom of this file, or write a better one from your traces]]"
+title: "My wedding agent got 0 of 30 answers right, and almost every span was green"
 published: false
 tags: devchallenge, sentrychallenge, ai, typescript
 ---
@@ -31,7 +14,8 @@ The real figure, added up from the same ledger, is ₹35,38,000. The agent's tot
 
 Nothing failed. No exception, no red span, no retry. The run finished in 3.46 s and every span in the trace was green. The trace put the tool's arguments and its result next to each other, and the result could not possibly be right.
 
-[[SHOT-01: the v1 ledger-totals trace in the AI Spans view, all spans green, with the ledger_summary span selected so its result is visible]]
+![A Sentry trace of the first agent with every span green and the ledger_summary tool output open](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-06-ledger-summary-output.jpg)
+*Every span is green. The tool output on the right is the wrong number.*
 
 That was the first of five problems the traces showed me in this agent. This post goes through all five, with what each one cost and what fixed it.
 
@@ -68,13 +52,13 @@ I kept v1 runnable on purpose. Both versions send exactly the same spans, so any
 
 ## Demo
 
-[[TODO: embed the demo video here, for example {% embed https://youtu.be/VIDEO_ID %}]]
+![A short clip of the replay page: totals, then three tasks with v1 next to v2](https://shaadi-desk.abhishekbr.workers.dev/shots/demo-replay.gif)
 
-[[TODO: if you published the replay page, link it here: "Replay every run step by step: https://YOUR-USER.github.io/YOUR-REPO/". It shows each model call and tool call of v1 next to v2 for every task. Delete this line if you did not publish it.]]
+Replay every run step by step: https://shaadi-desk.abhishekbr.workers.dev/replay. It shows each model call and tool call of v1 next to v2 for every task, from the real benchmark run.
 
-The video shows the web demo, which asks v1 and v2 the same question and draws both turns side by side as span waterfalls, and then the same two runs in Sentry. The demo page is a preview of the steps; the Sentry screenshots below are the evidence.
+The clip shows the replay page, which draws v1 and v2 side by side as span waterfalls for every task. The demo page is a preview of the steps; the Sentry screenshots below are the evidence.
 
-[[TODO: if you hosted the static build, link it here and say this: "Try it in your browser, no account needed. It runs on a scripted stand-in model, so its numbers are not results." Delete this line if you did not host it.]]
+Try it in your browser, no account needed: https://shaadi-desk.abhishekbr.workers.dev. It runs on a scripted stand-in model, so its numbers are not results.
 
 To run it yourself, with no keys and no account, on a scripted stand-in model:
 
@@ -127,7 +111,8 @@ invoke_agent shaadi-desk-v1            one user turn
 
 Model calls and tool calls are siblings, not nested. The model span ends before the tool starts, so model latency and tool latency are separate numbers.
 
-[[SHOT-02: one full v1 trace in the AI Spans view, showing the invoke_agent span with its chat and execute_tool children]]
+![A full v1 trace in Sentry: one invoke_agent span with chat and execute_tool children](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-02-v1-trace.jpg)
+*One v1 turn: the agent span, two model calls and three tool calls.*
 
 **Model calls.** Each `gen_ai.chat` span carries the requested model, the model that actually answered, the provider, and the token usage the endpoint reported:
 
@@ -139,7 +124,8 @@ Model calls and tool calls are siblings, not nested. The model span ends before 
 
 It also carries the system prompt, the tool definitions, the messages sent and the reply, as JSON strings in the `{role, parts}` shape Sentry reads. A tool request and its result share an id, so Sentry can pair them up.
 
-[[SHOT-03: one gen_ai.chat span opened, showing model, input tokens, output tokens and cost]]
+![A gen_ai.chat span in Sentry showing model, tokens, cost and context use](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-03-chat-span.jpg)
+*One model call: 20K tokens in, 38 out, and the cost Sentry worked out.*
 
 **Cost.** I set no prices. Sentry priced the model itself from its token counts, so every cost figure in this post is Sentry's estimate, not my provider's bill.
 
@@ -194,13 +180,16 @@ Run by run, v1 was correct on 1, 0 and 0 turns out of 10, and v2 on 7, 10 and 7.
 
 The one turn v1 "passed" should not have. In run 1 it priced the reception dinner at ₹2,21,400. The right answer is ₹2,20,300. My checker allows 0.5% of rounding on money, and this wrong sum, built from guest counts the model made up, slipped inside it. Read by hand, v1 scored zero.
 
-[[TODO: paste the per-turn table from bench-results/<your-run>.md here, or link to it.]]
+The full per-turn table, with every answer, is on the replay page: https://shaadi-desk.abhishekbr.workers.dev/replay.
 
-[[SHOT-04: the Agents Overview dashboard with both agents visible: agent runs, LLM calls, tokens used and tool calls]]
+![The AI Agents Overview dashboard for the benchmark window](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-04-agents-overview.jpg)
+*The whole benchmark in the AI Agents Overview dashboard: 1,037,790 tokens across both versions.*
 
-[[SHOT-05: the Models dashboard (model cost, tokens used, token types), filtered to shaadi-desk-v1, and the same filtered to shaadi-desk-v2]]
+![The traces table on the AI Agents Overview dashboard with v1 and v2 rows](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-04b-agents-traces-table.jpg)
+*The same dashboard, lower down. The v1 rows are the ones with five and six figure token counts.*
 
-Where the time goes: [[TODO: one or two sentences from your traces. For example, what share of a typical v1 run was model time versus tool time, and which single span was the longest.]]
+
+Where the time goes: almost all of it is the model. Across the v1 runs, time inside tools was 817 ms out of 122.71 s, under 1%.
 
 ### 2. What went wrong
 
@@ -214,7 +203,6 @@ Opening the run 2 ledger trace, the `ledger_summary` span says:
 - result: `{"entries": 9, "agreed_total": 388031.5, "paid_total": 510006.7, "due_total": -121975.20000000001}`
 - status: ok
 
-[[SHOT-06: the ledger_summary span detail in a v1 run, showing arguments and result]]
 
 The paid total was larger than the committed total, so the tool was telling me we had overpaid our vendors. The model did not question it.
 
@@ -239,7 +227,8 @@ No amount of looking at latency or token charts would have found this. What foun
 
 The venue question in run 2 went like this:
 
-[[SHOT-07: the v1 venue-check trace in the AI Spans view, showing the repeated red check_venue_availability spans]]
+![The v1 venue-check trace with the failed check_venue_availability span open, showing invalid_date](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-07-v1-venue-check-failed-call.jpg)
+*The failed call. The model sent "14 February 2027" and the tool wanted DD-MM-YYYY.*
 
 The model called `check_venue_availability` with `{"date":"14 February 2027","venue_id":"V1"}`. It failed. The model never tried another date format. It moved on to search the guest list and answered that the confirmed count was 100 (it is 167) and that Lakeview Lawns could hold everyone. It did not say whether the venue was free, which was the question.
 
@@ -250,7 +239,8 @@ Why did it not just fix the date? The failed span answers that. It has both attr
 - `agent.tool.error_message`: `Date "14 February 2027" is not DD-MM-YYYY`
 - `gen_ai.tool.call.result`: `{"error":"Tool call failed"}`
 
-[[SHOT-08: one failed check_venue_availability span detail, showing error.type, agent.tool.error_message and gen_ai.tool.call.result together]]
+![Attributes of the failed tool span: agent.tool.error_message and error.type](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-08-failed-call-attributes.jpg)
+*The real reason is on the span. The model never saw it.*
 
 The tool knew exactly what was wrong. My harness caught the error and handed the model a generic sentence instead:
 
@@ -264,7 +254,6 @@ On top of that, the tool wanted `DD-MM-YYYY` because that is how the venue's boo
 
 Across the v1 runs `check_venue_availability` was called twice and errored twice.
 
-[[SHOT-09: the Tools dashboard for v1: Tool Calls and Tool Errors widgets and the per-tool table]]
 
 #### A headcount cost 16,378 input tokens
 
@@ -279,7 +268,8 @@ The context ledger for the next model call, from the results file, shows what th
 | User and assistant messages | 48 |
 | Tool results | 13,814 |
 
-[[SHOT-10: a v1 gen_ai.chat span with the agent.context.size.* attributes visible]]
+![A v1 chat span with the agent.context.size attributes: system 445, tool definitions 686, tool results 13814](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-10-context-size-attributes.jpg)
+*The context ledger on the span, from a trace sent after I renamed the attributes.*
 
 92% of that call was guest rows, sent so the model could count them. It counted wrong, identically, in all three runs: 76 confirmed (it is 115), 34 veg (58), 8 Jain (15) and 34 non-veg (42). A model counting hundreds of JSON rows by eye is not reliable, and that is the second cost of this design.
 
@@ -289,7 +279,8 @@ One task is a three-turn conversation: how many outstation guests have confirmed
 
 In Sentry's Conversations view, v1's three turns look like this:
 
-[[SHOT-11: the v1 hotel-rooms conversation in the Conversations view, transcript or timeline, with token or cost figures visible]]
+![The v1 hotel rooms conversation in Sentry, three turns, 37K tokens](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-11-v1-hotel-rooms-conversation.jpg)
+*v1, three turns, 37K tokens, three wrong answers.*
 
 Input tokens by turn: 8,449, then 14,327, then 14,500. The answers were wrong all the way down: 50 guests (it is 51), then "1 room and one night costs ₹6,500" (26 rooms, ₹1,69,000), then ₹4,43,500 left over (₹2,81,000).
 
@@ -307,7 +298,7 @@ I want to be honest about the scale here. Next to model calls with a median of a
 
 #### What I did not expect
 
-[[TODO: one finding from your real traces that this draft did not predict. Look at: a tool the model called that it did not need; an unknown tool name or malformed arguments (error.type unknown_tool, invalid_json, invalid_arguments); a v2 run that was still wrong; a task where v2 used more tokens than v1; HTTP retries (agent.model.retries above 0). Say what the span showed. If there is truly nothing, delete this heading.]]
+Sentry dropped some of my attributes without a word. After the benchmark, the six context attributes were missing from every span, and so were two run totals. Everything else under `agent.*` was there. What the missing ones had in common was the word "tokens" in the name. I renamed them, sent one more trace, and they arrived. I never got an error or a warning for it, which is a little funny in a post about silent failures.
 
 ### 3. How I fixed it
 
@@ -344,11 +335,13 @@ And then I ran the same ten turns again. The same search for agent spans with `e
 
 The venue question in v2 sent `2027-02-14` on the first try and was correct in all three runs:
 
-[[SHOT-12: the v2 venue-check trace in the AI Spans view]]
+![The v2 venue-check trace in Sentry with count_guests and check_venue_availability both succeeding](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-12-v2-venue-check-trace.jpg)
+*v2 on the same question: two small tool calls, no error.*
 
 The three-turn conversation in v2, run 2, input tokens by turn: 3,551, 5,649, 3,975, with all three answers correct. `tool_results_stale` on the first model call of turn three: 17.
 
-[[SHOT-13: the v2 hotel-rooms conversation in the Conversations view]]
+![The v2 hotel rooms conversation in Sentry, three turns, 13K tokens](https://shaadi-desk.abhishekbr.workers.dev/shots/shot-13-v2-hotel-rooms-conversation.jpg)
+*v2, same three turns, 13K tokens.*
 
 **What the fixes did not fix.** v2 got six turns wrong, three in run 1 and the same three in run 3. Every one of those traces is green.
 
@@ -360,11 +353,9 @@ Also: v2 still sometimes sent `null` as a tool's arguments (all three of its too
 
 ## Traces and Screenshots
 
-[[TODO: the screenshots are placed inline above, next to the claim each one supports. If you have extra ones worth showing, add them here with one line each saying what to look at. Suggested extras:]]
+The screenshots are inline above, next to the claim each one supports.
 
-[[SHOT-14: a search in Sentry for agent spans with eval.correct false, showing the list of wrong runs for v1]]
 
-[[SHOT-15: the Conversations list showing the benchmark conversations with duration, messages, errors, cost and tools columns]]
 
 ## Bonus
 
@@ -376,16 +367,3 @@ Also: v2 still sometimes sent `null` as a tool's arguments (all three of its too
 
 One more thing I took from this. The two bugs that mattered most were silent in opposite ways. The ledger bug produced a wrong answer with no error at all. The date bug did raise an error, but it was swallowed before the model could read it. Both were visible only because the span kept the tool's input, its output and the error together in one place. I had been treating a tool call as a function that returns a string. A tool result is a message to a reader who cannot ask a follow-up question. It should be written like one.
 
-<!--
-Title options. Use one only if your traces back it up.
-
-1. My wedding agent booked a ₹12 lakh venue for ₹12. Every span was green.
-   (Needs: SHOT-06 or a venue-category ledger_summary span showing 12. Run:
-   npm run ask -- --mode before "How much have we agreed to pay for the venue?" and check the tool span.)
-2. "Tool call failed": my agent guessed a date [[N-43]] times because I never told it what went wrong.
-   (Needs: the retry loop in SHOT-07 and the two attributes in SHOT-08.)
-3. Turn three of my wedding agent's chat was one subtraction. It cost [[N-58]] tokens.
-   (Needs: SHOT-11 and N-56 to N-59.)
-
-Cover image: SHOT-07 or SHOT-01 cropped wide works well.
--->

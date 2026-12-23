@@ -1,6 +1,6 @@
 // Builds dist-static/: the replay page and the demo, needing no server.
 // The demo runs the real harness and tools in the browser on the scripted mock model.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { dirname, join, relative } from "node:path";
 
@@ -57,6 +57,9 @@ for (const file of sources) {
   });
   put(target, code);
 }
+
+// Screenshots the post links to.
+if (existsSync(join("docs", "shots"))) cpSync(join("docs", "shots"), join(OUT, "shots"), { recursive: true });
 
 // Replay data: a published real run if there is one, otherwise a fresh mock run that the page labels as such.
 if (existsSync(join("docs", "results.json"))) {
