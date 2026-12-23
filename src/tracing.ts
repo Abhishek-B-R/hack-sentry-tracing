@@ -40,12 +40,27 @@ export function initSentry(config: AppConfig, env: Record<string, string | undef
   Sentry.init({
     dsn: config.sentryDsn,
     environment: config.sentryEnvironment,
-    // Head-based sampling drops whole agent runs, so keep every one of them.
-    tracesSampleRate: 1.0,
+    tracesSampler,
     // Never attach sentry-trace or baggage headers to requests going to the model provider.
     tracePropagationTargets: [],
   });
   return { enabled: true, capture };
+}
+
+interface SamplingInput {
+  attributes?: Record<string, unknown>;
+  inheritOrSampleWith(fallbackRate: number): number;
+}
+
+/**
+ * Sampling is decided once, at the root span, and every child inherits it. So:
+ * keep every agent run and every chat request (dropping the root would drop all
+ * of its model and tool spans), and skip requests for the demo page's own files.
+ */
+export function tracesSampler({ attributes, inheritOrSampleWith }: SamplingInput): number {
+  if (attributes?.["gen_ai.operation.name"]) return 1;
+  if (attributes?.["sentry.op"] === "http.server") return attributes["url.path"] === "/api/chat" ? 1 : 0;
+  return inheritOrSampleWith(1);
 }
 
 export async function flushSentry(timeoutMs = 5_000): Promise<void> {

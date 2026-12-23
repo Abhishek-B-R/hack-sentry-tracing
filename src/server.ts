@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as Sentry from "@sentry/node";
 import { createSession } from "./agent.ts";
 import type { Session } from "./agent.ts";
 import { AGENT_NAMES, ConfigError } from "./config.ts";
@@ -120,6 +121,9 @@ export function createApp(runtime: Runtime): Server {
 
     entry.busy = true;
     activeTurns += 1;
+    // The request span is the trace root; give it a name that says what it is.
+    const requestSpan = Sentry.getActiveSpan();
+    if (requestSpan) Sentry.updateSpanName(Sentry.getRootSpan(requestSpan), "POST /api/chat");
     try {
       const result = await runtime.agents[mode].runTurn(entry.session, message);
       sendJson(response, 200, {

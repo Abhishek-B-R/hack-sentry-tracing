@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
+import { createServer } from "node:http";
+import type { IncomingHttpHeaders } from "node:http";
+import type { AddressInfo } from "node:net";
 import * as Sentry from "@sentry/node";
+import { MockModelClient } from "../src/model/mock.ts";
+import { OpenAICompatibleClient } from "../src/model/openaiCompatible.ts";
 import { createSession } from "../src/agent.ts";
-import type { ChatMessage } from "../src/model/types.ts";
+import type { ChatMessage, ToolSchema } from "../src/model/types.ts";
 import { checkAnswer, describeExpectation, TASKS } from "../src/tasks.ts";
-import { contextLedgerChars, messagesAttribute, scaleLedgerToTokens, toSentryMessages, truncateText } from "../src/tracing.ts";
+import { contextLedgerChars, messagesAttribute, scaleLedgerToTokens, toSentryMessages, tracesSampler, truncateText } from "../src/tracing.ts";
 import type { SentryMessage } from "../src/tracing.ts";
 import { dataset, makeAgent, ScriptedModel } from "./helpers.ts";
 
@@ -52,7 +57,7 @@ async function collect(run: () => Promise<void>): Promise<CapturedSpan[]> {
 before(() => {
   Sentry.init({
     dsn: "https://public@o0.ingest.sentry.io/0",
-    tracesSampleRate: 1,
+    tracesSampler,
     tracePropagationTargets: [],
     transport: () =>
       Sentry.createTransport({ recordDroppedEvent: () => undefined }, async (request) => {
@@ -283,5 +288,107 @@ describe("context ledger", () => {
     assert.equal(tokens.toolResultsStale, 300);
     assert.equal(tokens.system, 50);
     assert.deepEqual(scaleLedgerToTokens({ system: 0, toolDefinitions: 0, user: 0, assistant: 0, toolResultsCurrent: 0, toolResultsStale: 0 }, 10).system, 0);
+  });
+});
+
+describe("trace sampling", () => {
+  const inherit = (fallback: number): number => fallback;
+  it("always keeps agent runs and chat requests, and skips the demo page's own files", () => {
+    assert.equal(tracesSampler({ attributes: { "gen_ai.operation.name": "invoke_agent" }, inheritOrSampleWith: () => 0 }), 1);
+    assert.equal(tracesSampler({ attributes: { "sentry.op": "http.server", "url.path": "/api/chat" }, inheritOrSampleWith: () => 0 }), 1);
+    assert.equal(tracesSampler({ attributes: { "sentry.op": "http.server", "url.path": "/app.js" }, inheritOrSampleWith: inherit }), 0);
+    assert.equal(tracesSampler({ attributes: { "sentry.op": "http.client" }, inheritOrSampleWith: inherit }), 1);
+    assert.equal(tracesSampler({ inheritOrSampleWith: () => 0.25 }), 0.25);
+  });
+});
+
+describe("real HTTP path to an OpenAI-compatible endpoint", () => {
+  /* A local server that speaks Chat Completions and answers with the scripted mock policy. */
+  interface WireMessage {
+    role: string;
+    content: string | null;
+    tool_call_id?: string;
+    tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }>;
+  }
+
+  it("runs a task over the wire, nests the HTTP span under the chat span, and sends no trace headers to the provider", async () => {
+    const mock = new MockModelClient();
+    const seenHeaders: IncomingHttpHeaders[] = [];
+    const llm = createServer((request, response) => {
+      seenHeaders.push(request.headers);
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { messages: WireMessage[]; tools: Array<{ function: ToolSchema }> };
+        const names = new Map<string, string>();
+        const messages = body.messages.map((message): ChatMessage => {
+          if (message.role === "assistant") {
+            const toolCalls = (message.tool_calls ?? []).map((call) => ({ id: call.id, name: call.function.name, arguments: call.function.arguments }));
+            for (const call of toolCalls) names.set(call.id, call.name);
+            return { role: "assistant", content: message.content ?? "", toolCalls };
+          }
+          if (message.role === "tool") {
+            const id = message.tool_call_id ?? "";
+            return { role: "tool", toolCallId: id, name: names.get(id) ?? "", content: message.content ?? "" };
+          }
+          return { role: message.role === "system" ? "system" : "user", content: message.content ?? "" };
+        });
+        void mock.chat({ messages, tools: body.tools.map((tool) => tool.function), temperature: 0 }).then((reply) => {
+          const message = {
+            role: "assistant",
+            content: reply.message.content || null,
+            tool_calls: reply.message.toolCalls.map((call) => ({ id: call.id, type: "function", function: { name: call.name, arguments: call.arguments } })),
+          };
+          response.writeHead(200, { "content-type": "application/json" });
+          response.end(
+            JSON.stringify({
+              id: reply.id,
+              model: "wire-model-0613",
+              choices: [{ index: 0, message, finish_reason: reply.finishReason }],
+              usage: { prompt_tokens: reply.usage.inputTokens, completion_tokens: reply.usage.outputTokens },
+            }),
+          );
+        });
+      });
+    });
+    await new Promise<void>((resolve) => llm.listen(0, "127.0.0.1", resolve));
+    try {
+      const port = (llm.address() as AddressInfo).port;
+      const client = new OpenAICompatibleClient({
+        config: { baseUrl: `http://127.0.0.1:${port}/v1`, apiKey: "sk-wire-test", model: "wire-model", provider: "local" },
+        timeoutMs: 5_000,
+      });
+      const task = TASKS.find((candidate) => candidate.id === "cheapest-caterer");
+      assert.ok(task?.turns[0]);
+      const turn = task.turns[0];
+      let answer = "";
+      const spans = await collect(async () => {
+        const result = await makeAgent("after", client).runTurn(createSession("after", { id: "conv_test-wire" }), turn.prompt);
+        answer = result.answer;
+        assert.equal(result.usageEstimated, false);
+        assert.equal(result.stopReason, "final_answer");
+      });
+      assert.ok(checkAnswer(answer, turn.expected(dataset)).correct, answer);
+
+      assert.ok(seenHeaders.length >= 3);
+      for (const headers of seenHeaders) {
+        assert.equal(headers.authorization, "Bearer sk-wire-test");
+        assert.equal(headers["sentry-trace"], undefined, "no trace header leaves for the model provider");
+        assert.equal(headers.baggage, undefined);
+      }
+
+      const chats = spans.filter((span) => attr(span, "sentry.op") === "gen_ai.chat");
+      assert.ok(chats.length >= 3);
+      assert.ok(chats.every((span) => attr(span, "gen_ai.request.model") === "wire-model" && attr(span, "gen_ai.response.model") === "wire-model-0613"));
+      assert.ok(chats.every((span) => attr(span, "agent.usage.estimated") === false));
+      const httpSpans = spans.filter((span) => attr(span, "sentry.op") === "http.client");
+      assert.equal(httpSpans.length, chats.length, "each model call has exactly one HTTP request under it");
+      const chatIds = new Set(chats.map((span) => span.span_id));
+      assert.ok(httpSpans.every((span) => span.parent_span_id !== undefined && chatIds.has(span.parent_span_id)));
+      const parallel = chats.find((span) => attr(span, "agent.response.tool_calls") === 3);
+      assert.ok(parallel, "three independent sums are requested in one model step");
+    } finally {
+      await new Promise((resolve) => llm.close(resolve));
+    }
   });
 });
