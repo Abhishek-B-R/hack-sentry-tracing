@@ -92,6 +92,8 @@ export interface ModelStep {
   finishReason: string;
   retries: number;
   contextTokens: ContextLedger;
+  /** Only when prices are configured. */
+  costUsd?: number;
   error?: string;
 }
 
@@ -102,6 +104,8 @@ export interface ToolStep {
   arguments: string;
   ok: boolean;
   errorCode?: string;
+  /** What really went wrong. In v1 the model was not told this; `resultPreview` is what it saw. */
+  errorMessage?: string;
   durationMs: number;
   resultChars: number;
   resultPreview: string;
@@ -373,6 +377,7 @@ export class Agent {
             retries: response.retries,
             contextTokens: scaleLedgerToTokens(contextLedgerChars(messages, this.#toolSchemas), response.usage.inputTokens),
           };
+          if (cost) record.costUsd = cost.total;
           return { response, record };
         } catch (error) {
           const code = error instanceof ModelError ? error.code : "model_client_crashed";
@@ -443,7 +448,10 @@ export class Agent {
           resultChars: outcome.content.length,
           resultPreview: outcome.content.length > PREVIEW_CHARS ? `${outcome.content.slice(0, PREVIEW_CHARS)}...` : outcome.content,
         };
-        if (outcome.error) record.errorCode = outcome.error.code;
+        if (outcome.error) {
+          record.errorCode = outcome.error.code;
+          record.errorMessage = outcome.error.message;
+        }
         return { outcome, record };
       },
     );

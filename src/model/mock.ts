@@ -59,6 +59,12 @@ function findResult(context: ScriptContext, name: string, args?: ToolArgs): Tool
   return context.results.find((result) => result.ok && result.name === name && (!args || sameArgs(result.args, args)));
 }
 
+/** The capture group from the latest earlier answer that matches, so a figure is never taken from an unrelated answer. */
+function recall(context: ScriptContext, pattern: RegExp): number | undefined {
+  const found = context.priorAnswers.map((answer) => pattern.exec(answer)?.[1]).findLast((value) => value !== undefined);
+  return found === undefined ? undefined : extractNumbers(found)[0];
+}
+
 const call = (name: string, args: ToolArgs = {}): Action => ({ calls: [{ name, args }] });
 const say = (text: string): Action => ({ say: text });
 const num = (value: unknown): number => (typeof value === "number" ? value : Number.NaN);
@@ -237,7 +243,7 @@ const SCRIPTS: Record<string, Script[]> = {
       return say(`${count.total} outstation guests have confirmed for the wedding.`);
     },
     (context) => {
-      const guests = extractNumbers(context.priorAnswers.at(-1) ?? "")[0];
+      const guests = recall(context, /(\d+) outstation guests have confirmed/);
       if (guests === undefined) return say("I do not have the outstation headcount from earlier in this conversation.");
       const rooms = Math.ceil(guests / GUESTS_PER_ROOM);
       const cost = calculated(context, `${rooms} * ${ROOM_RATE_INR}`);
@@ -245,8 +251,8 @@ const SCRIPTS: Record<string, Script[]> = {
       return say(`That is ${rooms} rooms, and one night costs ${formatINR(cost)}.`);
     },
     (context) => {
-      const cost = Math.max(...extractNumbers(context.priorAnswers.at(-1) ?? ""), Number.NEGATIVE_INFINITY);
-      if (!Number.isFinite(cost)) return say("I do not have the room cost from earlier in this conversation.");
+      const cost = recall(context, /one night costs (₹[\d,]+)/);
+      if (cost === undefined) return say("I do not have the room cost from earlier in this conversation.");
       const left = calculated(context, `${ACCOMMODATION_BUDGET_INR} - ${cost}`);
       if (isAction(left)) return left;
       return left >= 0
