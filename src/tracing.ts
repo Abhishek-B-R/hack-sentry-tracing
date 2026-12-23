@@ -24,6 +24,8 @@ export const DEFAULT_CAPTURE: CaptureSettings = { content: true, maxAttributeCha
 
 export const SPAN_STATUS_ERROR = 2;
 
+const RELEASE = "shaadi-desk@1.0.0";
+
 /* ------------------------------ Sentry set-up ------------------------------ */
 
 export interface SentryState {
@@ -40,7 +42,10 @@ export function initSentry(config: AppConfig, env: Record<string, string | undef
   Sentry.init({
     dsn: config.sentryDsn,
     environment: config.sentryEnvironment,
+    release: RELEASE,
     tracesSampler,
+    // SENTRY_DEBUG=1 prints what the SDK is doing, for when traces do not show up.
+    debug: ["1", "true", "yes", "on"].includes((env.SENTRY_DEBUG ?? "").trim().toLowerCase()),
     // Never attach sentry-trace or baggage headers to requests going to the model provider.
     tracePropagationTargets: [],
   });

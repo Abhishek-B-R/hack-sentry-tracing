@@ -3,5 +3,6 @@ node_modules/
 .env.*
 !.env.example
 bench-results/mock-*
+docs/results.mock.json
 *.log
 .DS_Store

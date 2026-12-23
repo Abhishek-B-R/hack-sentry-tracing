@@ -6,6 +6,7 @@
  *   npm run bench -- --mode after     one version
  *   npm run bench -- --task venue-check --repeat 3
  *   npm run demo                      the same run on the scripted mock model, offline
+ *   npm run bench -- --publish        also write docs/results.json for the static replay page
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -214,10 +215,10 @@ export function renderReport(rows: readonly BenchRow[], modes: readonly Mode[], 
 
 /* ----------------------------------- CLI ---------------------------------- */
 
-function parseCli(argv: string[]): { modes: Mode[]; tasks: readonly Task[]; repeat: number; mock: boolean } {
+function parseCli(argv: string[]): { modes: Mode[]; tasks: readonly Task[]; repeat: number; mock: boolean; publish: boolean } {
   const { values } = parseArgs({
     args: argv,
-    options: { mode: { type: "string", default: "both" }, task: { type: "string" }, repeat: { type: "string", default: "1" }, mock: { type: "boolean", default: false } },
+    options: { mode: { type: "string", default: "both" }, task: { type: "string" }, repeat: { type: "string", default: "1" }, mock: { type: "boolean", default: false }, publish: { type: "boolean", default: false } },
     strict: true,
   });
   let modes: Mode[];
@@ -232,7 +233,7 @@ function parseCli(argv: string[]): { modes: Mode[]; tasks: readonly Task[]; repe
   }
   const repeat = Number(values.repeat);
   if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) throw new ConfigError(`--repeat must be an integer from 1 to 20, got "${values.repeat}"`);
-  return { modes, tasks, repeat, mock: values.mock };
+  return { modes, tasks, repeat, mock: values.mock, publish: values.publish };
 }
 
 function readDelayMs(): number {
@@ -288,6 +289,12 @@ async function main(): Promise<void> {
   const header = `Model: \`${meta.model}\` via ${meta.provider}. ${meta.guestCount} guests, seed ${meta.seed}, ${meta.startedAt}.${meta.isMockModel ? " MOCK MODEL: not real measurements." : ""}\n\n`;
   writeFileSync(join(directory, `${base}.md`), header + renderReport(rows, cli.modes, true));
   console.log(`Saved ${join(directory, `${base}.json`)} and ${join(directory, `${base}.md`)}`);
+  if (cli.publish) {
+    // Mock runs go to a git-ignored file, so they can be previewed but never committed as if they were data.
+    const target = join("docs", meta.isMockModel ? "results.mock.json" : "results.json");
+    writeFileSync(target, `${JSON.stringify({ meta, rows })}\n`);
+    console.log(`Wrote ${target} for the replay page (docs/index.html).`);
+  }
   if (runtime.sentry.enabled) console.log("Traces were sent to Sentry. Each row's traceId and conversationId are in the JSON file.");
 }
 

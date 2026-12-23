@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shaadi Desk: run replay</title>
+    <link rel="stylesheet" href="replay.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Shaadi Desk: run replay</h1>
+      <p class="sub">Every model call and tool call from one benchmark run, v1 next to v2. The same steps were sent to Sentry as spans.</p>
+      <p id="meta" class="meta"></p>
+    </header>
+    <p id="banner" class="banner" hidden></p>
+    <main>
+      <section>
+        <h2>Totals</h2>
+        <div id="totals" class="table-wrap"></div>
+      </section>
+      <section>
+        <h2>Task</h2>
+        <div id="tasks" class="tabs" role="tablist"></div>
+        <div id="detail" class="detail"></div>
+        <div class="legend" id="legend"></div>
+      </section>
+    </main>
+    <script src="replay.js" defer></script>
+  </body>
+</html>
