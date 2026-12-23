@@ -16,7 +16,7 @@ npm test
 npm run demo
 ```
 
-Expected: 130 tests pass. The demo prints a table for both agents using the scripted stand-in model. Those numbers are from the stand-in and must never appear in the post.
+Expected: 134 tests pass. The demo prints a table for both agents using the scripted stand-in model. Those numbers are from the stand-in and must never appear in the post.
 
 ## 1. Create the Sentry project (10 minutes)
 
@@ -176,12 +176,26 @@ Open http://localhost:4317 (or the port set in `PORT`). Web demo traces go to th
 
 Suggested 60 to 90 second recording (OBS, Loom, or QuickTime):
 
-1. Pick v1. Ask: "Is Lakeview Lawns free on 14 February 2027, and can it hold everyone who has confirmed for the wedding?" Let the step list show the failed calls.
-2. Pick v2. Ask the same thing.
-3. Switch to Sentry, open the two traces, and hover the failed spans.
-4. Optional: ask v1 "What have we committed to vendors so far?" and show the wrong total next to the green trace.
+1. Leave **Run** on "Both, side by side". Click "Venue availability and capacity". v1 shows three red spans, each with the real error and the "Tool call failed" the model got instead. v2 shows none.
+2. Click "Committed, paid and due". v1 is marked wrong with every span green.
+3. Open one `chat` span to show where its input tokens came from.
+4. Switch to Sentry and open the matching traces.
 
 Upload to YouTube (unlisted is fine) and embed it in the post with `{% embed <url> %}`.
+
+## 8b. Optional: host the demo as a working link
+
+The challenge accepts "a video or a working link". This builds a folder that needs no server, no key and no account. The demo in it runs the real harness and tools in the visitor's browser on the scripted mock model, sends no traces, and says so on the page.
+
+```bash
+npm run build:static
+```
+
+```bash
+npx wrangler deploy --assets dist-static --name shaadi-desk --compatibility-date 2026-12-23
+```
+
+Nothing has been deployed. The second command asks you to log in to Cloudflare and publishes a public URL, so look at `dist-static/` first. Its replay page shows `docs/results.json` if you have published a real run (step 5), and otherwise a mock run under a warning banner. Rebuild after step 5.
 
 ## 9. Optional: publish the code and the replay page
 
@@ -190,7 +204,7 @@ The rules do not require a public repository, but judges like to click through.
 1. Check once more that `.env` is not tracked: `git status` should not list it.
 2. Commit the real run: `docs/results.json` and the `bench-results/` files for the run you quoted.
 3. Make the repository public (Settings > General > Danger Zone > Change visibility).
-4. Settings > Pages > Deploy from a branch > `main`, folder `/docs`. The replay page appears at `https://<user>.github.io/<repo>/`.
+4. Settings > Pages > Deploy from a branch > `main`, folder `/docs` (or skip this and use step 8b). The replay page appears at `https://<user>.github.io/<repo>/`.
 5. Put both links in the post.
 
 ## 10. Write the parts only you can write

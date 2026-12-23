@@ -45,7 +45,17 @@ One question from the terminal, with every step printed.
 npm test
 ```
 
-130 tests, all offline.
+134 tests, all offline.
+
+The demo asks v1 and v2 the same question and draws both turns as span waterfalls on one scale: token counts, cost when prices are set, failed spans in red with the error the model was never told, and a verdict for the sample questions. Bars can be sized by tokens or by time.
+
+![v1 and v2 answering the venue question, on the mock model](docs/ui/demo-desktop-light.png)
+
+```bash
+npm run build:static
+```
+
+Writes `dist-static/`: the same demo and the replay page as plain files, with the agent running in the browser on the mock model. Host it anywhere static, for example `npx wrangler deploy --assets dist-static --name shaadi-desk --compatibility-date 2026-12-23`.
 
 ## Configure a model and Sentry
 
@@ -134,10 +144,12 @@ src/model/                OpenAI-compatible client over fetch, and the mock mode
 src/data.ts               the synthetic wedding
 src/tasks.ts              tasks, ground truth and the answer checker
 src/bench.ts              runs every task in both versions and prints the table
-src/server.ts, web/       the web demo
+src/server.ts, web/       the web demo (src/demo.ts is what it shares with the static build)
 src/cli.ts                one question from the terminal
-docs/                     static replay page for a benchmark run
-test/                     130 offline tests, including the real SDK's envelopes
+docs/                     static replay page for a benchmark run, and the trace view both pages share
+docs/ui/                  screenshots of the interface
+scripts/build-static.mjs  builds dist-static/, the demo and replay page with no server
+test/                     134 offline tests, including the real SDK's envelopes
 ```
 
 Other documents: `RESEARCH.md` (challenge rules, Sentry docs, the field), `IDEA.md` (why this agent), `POST.md` (the write-up), `OWNER-TODO.md` (steps to produce real traces and publish).

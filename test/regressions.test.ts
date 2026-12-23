@@ -245,7 +245,11 @@ describe("web demo server", () => {
       blocking = true;
       const running = Array.from({ length: 4 }, () => post(port, { mode: "after", message: "hi" }));
       while (waiting < 4) await new Promise((resolve) => setTimeout(resolve, 5));
-      const burst = await Promise.all(Array.from({ length: 250 }, () => post(port, { mode: "after", message: "hi" })));
+      // In batches: 250 connections at once overflow the listen queue on macOS and get reset before reaching the server.
+      const burst: Response[] = [];
+      for (let batch = 0; batch < 5; batch += 1) {
+        burst.push(...(await Promise.all(Array.from({ length: 50 }, () => post(port, { mode: "after", message: "hi" })))));
+      }
       assert.ok(burst.every((response) => response.status === 429));
       release();
       await Promise.all(running);

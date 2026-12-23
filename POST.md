@@ -70,7 +70,9 @@ I kept v1 runnable on purpose. Both versions send exactly the same spans, so any
 
 [[TODO: if you published the replay page, link it here: "Replay every run step by step: https://YOUR-USER.github.io/YOUR-REPO/". It shows each model call and tool call of v1 next to v2 for every task. Delete this line if you did not publish it.]]
 
-The video shows the web demo: the same question asked to v1 and to v2, with the steps of each turn listed next to the answer, and then the same two runs in Sentry.
+The video shows the web demo, which asks v1 and v2 the same question and draws both turns side by side as span waterfalls, and then the same two runs in Sentry. The demo page is a preview of the steps; the Sentry screenshots below are the evidence.
+
+[[TODO: if you hosted the static build, link it here and say this: "Try it in your browser, no account needed. It runs on a scripted stand-in model, so its numbers are not results." Delete this line if you did not host it.]]
 
 To run it yourself, with no keys and no account, on a scripted stand-in model:
 
