@@ -152,7 +152,7 @@ scripts/build-static.mjs  builds dist-static/, the demo and replay page with no 
 test/                     134 offline tests, including the real SDK's envelopes
 ```
 
-Other documents: `RESEARCH.md` (challenge rules, Sentry docs, the field), `IDEA.md` (why this agent), `POST.md` (the write-up), `OWNER-TODO.md` (steps to produce real traces and publish).
+The write-up is in `POST.md`.
 
 ## Notes
 

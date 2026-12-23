@@ -63,14 +63,14 @@ Try it in your browser, no account needed: https://shaadi-desk.abhishekbr.worker
 To run it yourself, with no keys and no account, on a scripted stand-in model:
 
 ```bash
-git clone [[TODO: repository URL]]
-cd [[TODO: repository folder]]
+git clone https://github.com/Abhishek-B-R/hack-sentry-tracing.git
+cd hack-sentry-tracing
 npm start
 ```
 
 ## Code
 
-[[TODO: repository URL, if you made it public. Otherwise delete this section.]]
+https://github.com/Abhishek-B-R/hack-sentry-tracing
 
 The parts this post talks about:
 
