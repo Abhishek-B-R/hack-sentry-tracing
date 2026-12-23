@@ -367,3 +367,5 @@ The screenshots are inline above, next to the claim each one supports.
 
 One more thing I took from this. The two bugs that mattered most were silent in opposite ways. The ledger bug produced a wrong answer with no error at all. The date bug did raise an error, but it was swallowed before the model could read it. Both were visible only because the span kept the tool's input, its output and the error together in one place. I had been treating a tool call as a function that returns a string. A tool result is a message to a reader who cannot ask a follow-up question. It should be written like one.
 
+
+*I used AI tools while building this and writing it up. The runs, traces and numbers are from my own Sentry project.*
