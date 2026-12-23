@@ -44,6 +44,9 @@ describe("web demo server", () => {
     assert.match(await response.text(), /Shaadi Desk/);
     assert.equal((await fetch(`${base}/app.js`)).status, 200);
     assert.equal((await fetch(`${base}/style.css`)).status, 200);
+    for (const file of ["api.js", "trace.js", "theme.css", "icon.svg", "replay.html", "replay.js", "replay.css"]) {
+      assert.equal((await fetch(`${base}/${file}`)).status, 200, file);
+    }
   });
 
   it("describes itself", async () => {

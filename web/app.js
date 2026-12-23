@@ -1,184 +1,112 @@
-"use strict";
-
-const LEDGER_PARTS = [
-  ["system", "system prompt"],
-  ["toolDefinitions", "tool definitions"],
-  ["user", "user messages"],
-  ["assistant", "assistant messages"],
-  ["toolResultsCurrent", "tool results, this turn"],
-  ["toolResultsStale", "tool results, earlier turns"],
-];
-
-const state = { mode: "after", sessionId: undefined, busy: false };
+import { chat, loadInfo } from "./api.js";
+import { AGENTS, el, legend, redraw, renderTurn, segmented } from "./trace.js";
 
 const $ = (id) => document.getElementById(id);
-const el = (tag, className, text) => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
+const state = { view: "both", scale: "tokens", busy: false, sessions: {}, turns: [] };
 
-const formatMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(ms < 10 ? 1 : 0)} ms`);
-const formatInt = (value) => Number(value).toLocaleString("en-US");
+const modes = () => (state.view === "both" ? ["before", "after"] : [state.view]);
+
+function render() {
+  if (state.turns.length === 0) {
+    $("turns").replaceChildren(
+      el("p", "empty", "Pick a sample question or type your own. Each model call and tool call shows up as a span. Open a span to see its tokens, arguments and what the model was really told. For a multi-turn story, ask the three hotel room questions in order."),
+    );
+    return;
+  }
+  const sections = state.turns.map((turn, index) => renderTurn(`Turn ${index + 1}: ${turn.question}`, turn.runs, state.scale));
+  redraw($("turns"), sections.reverse());
+}
 
 function setBusy(busy) {
   state.busy = busy;
-  $("send").disabled = busy;
-  $("input").disabled = busy;
-  for (const button of document.querySelectorAll(".samples button, .switch button, #new-chat")) button.disabled = busy;
+  for (const node of document.querySelectorAll("#send, #input, #samples button, #view button, #new-chat")) node.disabled = busy;
 }
 
 function resetConversation() {
-  state.sessionId = undefined;
-  $("messages").replaceChildren();
-  $("turns").replaceChildren(el("p", "empty", "Ask something. Every model call and tool call of the turn shows up here, the same steps that are sent to Sentry as spans."));
-  $("ids").replaceChildren();
+  state.sessions = {};
+  state.turns = [];
+  $("announce").textContent = "New conversation";
+  render();
 }
 
-function setMode(mode) {
-  if (mode === state.mode) return;
-  state.mode = mode;
-  $("mode-before").setAttribute("aria-pressed", String(mode === "before"));
-  $("mode-after").setAttribute("aria-pressed", String(mode === "after"));
-  resetConversation();
-}
-
-function addMessage(role, text, extraClass) {
-  const item = el("li", `${role}${extraClass ? ` ${extraClass}` : ""}`, text);
-  $("messages").append(item);
-  item.scrollIntoView({ block: "end" });
-  return item;
-}
-
-function ledgerBar(tokens) {
-  const total = LEDGER_PARTS.reduce((sum, [key]) => sum + (tokens[key] || 0), 0);
-  const bar = el("div", "ledger");
-  if (total === 0) return bar;
-  const labels = [];
-  for (const [key, label] of LEDGER_PARTS) {
-    const value = tokens[key] || 0;
-    if (value === 0) continue;
-    const segment = el("span", `seg-${key}`);
-    segment.style.width = `${(value / total) * 100}%`;
-    bar.append(segment);
-    labels.push(`${label}: ${formatInt(value)}`);
-  }
-  bar.title = labels.join("\n");
-  return bar;
-}
-
-function renderStep(step) {
-  const failed = step.kind === "tool" ? !step.ok : Boolean(step.error);
-  const row = el("li", `step ${step.kind}${failed ? " error" : ""}`);
-  row.append(el("span", "kind", step.kind === "model" ? "model" : "tool"));
-  const detail = el("div", "detail");
-  if (step.kind === "model") {
-    const summary = step.error
-      ? `failed: ${step.error}`
-      : `${formatInt(step.inputTokens)} tokens in, ${formatInt(step.outputTokens)} out` +
-        (step.toolCallsRequested > 0 ? `, asked for ${step.toolCallsRequested} tool call${step.toolCallsRequested > 1 ? "s" : ""}` : ", final answer") +
-        (step.retries > 0 ? `, ${step.retries} HTTP retr${step.retries > 1 ? "ies" : "y"}` : "");
-    detail.append(el("div", "", summary), ledgerBar(step.contextTokens));
-  } else {
-    detail.append(el("div", "", `${step.name}${failed ? ` failed (${step.errorCode})` : ""}, ${formatInt(step.resultChars)} chars back`));
-    detail.append(el("code", "", step.arguments));
-  }
-  row.append(detail, el("span", "dur", formatMs(step.durationMs)));
-  return row;
-}
-
-function renderTurn(question, data) {
-  const turns = $("turns");
-  if (turns.querySelector(".empty")) turns.replaceChildren();
-
-  const block = el("section", "turn");
-  block.append(el("h3", "", `Turn ${data.turn}: ${question}`));
-
-  const totals = el("div", "totals");
-  const chips = [
-    [`${formatMs(data.totals.durationMs)} total`],
-    [`${data.totals.modelCalls} model calls`],
-    [`${data.totals.toolCalls} tool calls`],
-    [`${data.totals.toolErrors} tool errors`, data.totals.toolErrors > 0],
-    [`${formatInt(data.totals.inputTokens)} tokens in`],
-    [`${formatInt(data.totals.outputTokens)} tokens out`],
-  ];
-  if (data.totals.costUsd !== null) chips.push([`$${data.totals.costUsd.toFixed(5)}`]);
-  if (data.totals.usageEstimated) chips.push(["token counts estimated"]);
-  if (data.stopReason !== "final_answer") chips.push([`stopped: ${data.stopReason}`, true]);
-  for (const [text, bad] of chips) totals.append(el("span", `chip${bad ? " bad" : ""}`, text));
-  block.append(totals);
-
-  const steps = el("ol", "steps");
-  for (const step of data.steps) steps.append(renderStep(step));
-  block.append(steps);
-
-  const legend = el("div", "legend");
-  for (const [key, label] of LEDGER_PARTS) {
-    const entry = el("span");
-    entry.append(el("i", `seg-${key}`), document.createTextNode(label));
-    legend.append(entry);
-  }
-  block.append(legend);
-  turns.prepend(block);
-
-  const ids = $("ids");
-  ids.replaceChildren(document.createTextNode(`${data.agent} · conversation `), el("code", "", data.sessionId));
-  if (data.traceId) ids.append(document.createTextNode(" · last trace "), el("code", "", data.traceId));
+function toRun(mode, data) {
+  return {
+    mode,
+    answer: data.answer,
+    check: data.check,
+    stopReason: data.stopReason,
+    steps: data.steps,
+    ...data.totals,
+    ids: `conversation ${data.sessionId}${data.traceId ? ` · trace ${data.traceId}` : ""}`,
+  };
 }
 
 async function ask(question) {
-  if (state.busy || !question.trim()) return;
+  question = question.trim();
+  if (state.busy || !question) return false;
+  const opener = document.activeElement;
   setBusy(true);
-  addMessage("user", question);
-  const pending = addMessage("assistant", "Working...", "pending");
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: state.mode, message: question, sessionId: state.sessionId }),
-    });
-    const data = await response.json().catch(() => ({ error: "The server sent an unreadable response" }));
-    if (!response.ok) throw new Error(data.error || `Request failed with status ${response.status}`);
-    if (state.sessionId && data.sessionId !== state.sessionId) {
-      pending.before(el("li", "assistant pending", "The earlier conversation expired on the server, so this answer starts a new one."));
-    }
-    state.sessionId = data.sessionId;
-    pending.className = `assistant${data.stopReason === "final_answer" ? "" : " failed"}`;
-    pending.textContent = data.answer;
-    renderTurn(question, data);
-  } catch (error) {
-    pending.className = "assistant failed";
-    pending.textContent = `Something went wrong: ${error instanceof Error ? error.message : String(error)}`;
-  } finally {
-    setBusy(false);
-    $("input").focus();
-  }
+  const turn = { question, runs: modes().map((mode) => ({ mode, pending: true })) };
+  state.turns.push(turn);
+  render();
+  $("announce").textContent = "Working";
+  await Promise.all(
+    turn.runs.map(async ({ mode }, index) => {
+      try {
+        const data = await chat({ mode, message: question, sessionId: state.sessions[mode] });
+        const expired = state.sessions[mode] && data.sessionId !== state.sessions[mode];
+        state.sessions[mode] = data.sessionId;
+        turn.runs[index] = toRun(mode, data);
+        if (expired) turn.runs[index].notice = "The earlier conversation expired on the server, so this answer starts a new one.";
+      } catch (error) {
+        turn.runs[index] = { mode, error: error instanceof Error ? error.message : String(error) };
+      }
+      render();
+    }),
+  );
+  setBusy(false);
+  $("announce").textContent = turn.runs
+    .map((run) => `${AGENTS[run.mode]}: ${run.error ? `failed, ${run.error}` : run.answer}`)
+    .join(" ");
+  // Disabling the controls dropped keyboard focus; put it back where the question came from.
+  (opener instanceof HTMLElement && opener !== document.body ? opener : $("input")).focus({ preventScroll: true });
+  return turn.runs.every((run) => !run.error);
 }
 
 async function init() {
-  $("mode-before").addEventListener("click", () => setMode("before"));
-  $("mode-after").addEventListener("click", () => setMode("after"));
+  segmented($("view"), state.view, (value) => {
+    // Pressing the choice already in use must not wipe the conversation.
+    if (value === state.view) return;
+    state.view = value;
+    // The two versions must have seen the same history, so changing what runs starts over.
+    resetConversation();
+  });
+  segmented($("scale"), state.scale, (value) => {
+    state.scale = value;
+    render();
+  });
   $("new-chat").addEventListener("click", resetConversation);
-  $("composer").addEventListener("submit", (event) => {
+  $("composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const input = $("input");
     const question = input.value;
     input.value = "";
-    void ask(question);
+    // Give the question back if it did not get through.
+    if (!(await ask(question)) && !input.value) input.value = question;
   });
+  legend($("legend"));
+  render();
 
   try {
-    const response = await fetch("/api/info");
-    if (!response.ok) throw new Error(`status ${response.status}`);
-    const info = await response.json();
-    const notes = [`Model: ${info.model} via ${info.provider}.`, `${info.guestCount} guests on the list.`];
-    if (info.isMockModel) notes.push("This is the scripted mock model: it only answers the sample questions, and its token counts are estimates.");
-    notes.push(info.sentryEnabled ? "Traces are being sent to Sentry." : "SENTRY_DSN is not set, so no traces are sent.");
+    const info = await loadInfo();
+    const notes = [];
+    if (info.isMockModel) notes.push("Mock model in use: a script, not a language model. It only answers the sample questions, and its token counts and timings are estimates, not measurements.");
+    else notes.push(`Model: ${info.model} via ${info.provider}.`);
+    notes.push(`${info.guestCount} synthetic guests.`);
+    if (info.inBrowser) notes.push("This copy runs entirely in your browser and sends no traces.");
+    else notes.push(info.sentryEnabled ? "Traces are being sent to Sentry." : "SENTRY_DSN is not set, so no traces are sent.");
     $("status").textContent = notes.join(" ");
 
-    const samples = $("samples");
     for (const sample of info.samples) {
       sample.prompts.forEach((prompt, index) => {
         const label = sample.prompts.length > 1 ? `${sample.title.replace(/ \(.*\)$/, "")} ${index + 1}/${sample.prompts.length}` : sample.title;
@@ -186,11 +114,11 @@ async function init() {
         button.type = "button";
         button.title = prompt;
         button.addEventListener("click", () => void ask(prompt));
-        samples.append(button);
+        $("samples").append(button);
       });
     }
   } catch (error) {
-    $("status").textContent = `Could not load demo info: ${error instanceof Error ? error.message : String(error)}`;
+    $("status").textContent = `Could not load the demo: ${error instanceof Error ? error.message : String(error)}`;
   }
 }
 

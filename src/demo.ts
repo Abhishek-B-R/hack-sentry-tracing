@@ -27,8 +27,10 @@ function gradeFor(runtime: Runtime, message: string): RunOptions {
     if (!turn) continue;
     const expectation = turn.expected(runtime.dataset);
     return {
-      evaluate: (answer) => {
-        const check = checkAnswer(answer, expectation);
+      evaluate: (answer, stopReason) => {
+        // Without a final answer the text is the harness's own message, and any digits in it mean nothing.
+        const check =
+          stopReason === "final_answer" ? checkAnswer(answer, expectation) : { correct: false, detail: `no final answer: ${stopReason}` };
         return { taskId: task.id, correct: check.correct, expected: describeExpectation(expectation), detail: check.detail };
       },
     };
@@ -37,11 +39,13 @@ function gradeFor(runtime: Runtime, message: string): RunOptions {
 }
 
 export async function runDemoTurn(runtime: Runtime, session: Session, message: string) {
+  // Taken now because a failed turn is rolled back and does not advance the counter.
+  const turn = session.turns + 1;
   const result = await runtime.agents[session.mode].runTurn(session, message, gradeFor(runtime, message));
   return {
     sessionId: session.id,
     agent: AGENT_NAMES[session.mode],
-    turn: session.turns,
+    turn,
     answer: result.answer,
     stopReason: result.stopReason,
     steps: result.steps,

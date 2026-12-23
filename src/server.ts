@@ -10,18 +10,32 @@ import { fileURLToPath } from "node:url";
 import * as Sentry from "@sentry/node";
 import { createSession } from "./agent.ts";
 import type { Session } from "./agent.ts";
-import { AGENT_NAMES, describeStartupError } from "./config.ts";
+import { describeStartupError } from "./config.ts";
 import type { Mode } from "./config.ts";
+import { demoInfo, runDemoTurn } from "./demo.ts";
 import { createRuntime } from "./runtime.ts";
 import type { Runtime } from "./runtime.ts";
-import { TASKS } from "./tasks.ts";
 import { flushSentry } from "./tracing.ts";
 
-const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "web");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const HTML = "text/html; charset=utf-8";
+const JS = "text/javascript; charset=utf-8";
+const CSS = "text/css; charset=utf-8";
+const JSON_TYPE = "application/json; charset=utf-8";
+/** A fixed allowlist: nothing outside it is ever read. The replay page and the shared trace view live in docs/. */
 const STATIC_FILES: Record<string, { file: string; type: string }> = {
-  "/": { file: "index.html", type: "text/html; charset=utf-8" },
-  "/app.js": { file: "app.js", type: "text/javascript; charset=utf-8" },
-  "/style.css": { file: "style.css", type: "text/css; charset=utf-8" },
+  "/": { file: "web/index.html", type: HTML },
+  "/app.js": { file: "web/app.js", type: JS },
+  "/api.js": { file: "web/api.js", type: JS },
+  "/style.css": { file: "web/style.css", type: CSS },
+  "/trace.js": { file: "docs/trace.js", type: JS },
+  "/theme.css": { file: "docs/theme.css", type: CSS },
+  "/icon.svg": { file: "docs/icon.svg", type: "image/svg+xml" },
+  "/replay.html": { file: "docs/index.html", type: HTML },
+  "/replay.js": { file: "docs/replay.js", type: JS },
+  "/replay.css": { file: "docs/replay.css", type: CSS },
+  "/results.json": { file: "docs/results.json", type: JSON_TYPE },
+  "/results.mock.json": { file: "docs/results.mock.json", type: JSON_TYPE },
 };
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -32,7 +46,7 @@ const MAX_CONCURRENT_TURNS = 4;
 const SESSION_ID_PATTERN = /^conv_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const SECURITY_HEADERS = {
-  "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
@@ -121,33 +135,12 @@ export function createApp(runtime: Runtime): Server {
     if (entry.busy) throw new HttpError(409, "This conversation is still answering the previous message");
 
     entry.busy = true;
-    // Taken now because a failed turn is rolled back and does not advance the counter.
-    const turn = entry.session.turns + 1;
     activeTurns += 1;
     // The request span is the trace root; give it a name that says what it is.
     const requestSpan = Sentry.getActiveSpan();
     if (requestSpan) Sentry.updateSpanName(Sentry.getRootSpan(requestSpan), "POST /api/chat");
     try {
-      const result = await runtime.agents[mode].runTurn(entry.session, message);
-      sendJson(response, 200, {
-        sessionId: entry.session.id,
-        agent: AGENT_NAMES[mode],
-        turn,
-        answer: result.answer,
-        stopReason: result.stopReason,
-        steps: result.steps,
-        totals: {
-          modelCalls: result.modelCalls,
-          toolCalls: result.toolCalls,
-          toolErrors: result.toolErrors,
-          inputTokens: result.inputTokens,
-          outputTokens: result.outputTokens,
-          usageEstimated: result.usageEstimated,
-          costUsd: result.costUsd ?? null,
-          durationMs: result.durationMs,
-        },
-        traceId: result.traceId ?? null,
-      });
+      sendJson(response, 200, await runDemoTurn(runtime, entry.session, message));
     } finally {
       entry.busy = false;
       entry.lastUsed = Date.now();
@@ -158,15 +151,7 @@ export function createApp(runtime: Runtime): Server {
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const path = (request.url ?? "/").split("?", 1)[0] ?? "/";
     if (request.method === "GET" && path === "/api/info") {
-      sendJson(response, 200, {
-        model: runtime.model.model,
-        provider: runtime.model.provider,
-        isMockModel: runtime.model.isMock,
-        sentryEnabled: runtime.sentry.enabled,
-        agents: AGENT_NAMES,
-        guestCount: runtime.config.guestCount,
-        samples: TASKS.map((task) => ({ id: task.id, title: task.title, prompts: task.turns.map((turn) => turn.prompt) })),
-      });
+      sendJson(response, 200, demoInfo(runtime));
       return;
     }
     if (path === "/api/chat") {
@@ -176,7 +161,11 @@ export function createApp(runtime: Runtime): Server {
     }
     const asset = STATIC_FILES[path];
     if (asset && (request.method === "GET" || request.method === "HEAD")) {
-      const content = await readFile(join(WEB_ROOT, asset.file));
+      const content = await readFile(join(ROOT, asset.file)).catch((error: NodeJS.ErrnoException) => {
+        // No published run yet is a normal state for the replay page, not a failed request.
+        if (error.code === "ENOENT" && asset.type === JSON_TYPE) return "null";
+        throw error;
+      });
       response.writeHead(200, { ...SECURITY_HEADERS, "content-type": asset.type });
       response.end(request.method === "HEAD" ? undefined : content);
       return;

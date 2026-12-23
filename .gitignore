@@ -6,3 +6,4 @@ bench-results/mock-*
 docs/results.mock.json
 *.log
 .DS_Store
+dist-static/

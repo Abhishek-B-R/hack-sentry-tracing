@@ -20,7 +20,9 @@
     "pretest": "node scripts/ensure-deps.mjs",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "prebuild:static": "node scripts/ensure-deps.mjs",
+    "build:static": "node scripts/build-static.mjs"
   },
   "dependencies": {
     "@sentry/node": "11.29.0"

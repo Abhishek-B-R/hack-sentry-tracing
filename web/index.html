@@ -3,46 +3,56 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Shaadi Desk</title>
-    <link rel="stylesheet" href="/style.css" />
+    <title>Shaadi Desk: one question, two traces</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header class="top">
-      <div>
-        <h1>Shaadi Desk</h1>
-        <p class="sub">A wedding planning agent, traced with Sentry Agent Tracing</p>
-      </div>
-      <div class="controls">
-        <div class="switch" role="group" aria-label="Agent version">
-          <button type="button" id="mode-before" data-mode="before" aria-pressed="false">v1 (before)</button>
-          <button type="button" id="mode-after" data-mode="after" aria-pressed="true">v2 (after)</button>
+    <div class="page">
+      <header class="masthead">
+        <div>
+          <h1>Shaadi Desk</h1>
+          <p>A wedding planning agent, twice: the first draft and the fixed one. Ask a question and read both traces, span by span, as they are sent to Sentry Agent Tracing.</p>
         </div>
-        <button type="button" id="new-chat" class="ghost">New conversation</button>
-      </div>
-    </header>
+        <nav aria-label="Pages"><a href="./" aria-current="page">Live demo</a><a href="replay.html">Run replay</a></nav>
+      </header>
+      <p id="status" class="banner" role="status">Loading...</p>
 
-    <p id="status" class="status" role="status"></p>
-
-    <main>
-      <section class="chat" aria-label="Conversation">
-        <div id="samples" class="samples"></div>
-        <ol id="messages" class="messages" aria-live="polite"></ol>
+      <main>
         <form id="composer" class="composer">
-          <label class="visually-hidden" for="input">Your question</label>
-          <input id="input" name="message" type="text" maxlength="2000" autocomplete="off" placeholder="Ask about guests, vendors, venues or the budget" required />
-          <button type="submit" id="send">Send</button>
+          <label for="input">Your question</label>
+          <div>
+            <input id="input" name="message" type="text" maxlength="2000" autocomplete="off" placeholder="Ask about guests, vendors, venues or the budget" required />
+            <button type="submit" id="send" class="primary">Ask</button>
+          </div>
         </form>
-      </section>
+        <div id="samples" class="samples" role="group" aria-label="Sample questions"></div>
 
-      <aside class="trace" aria-label="What the agent did">
-        <h2>What the agent did</h2>
-        <p id="ids" class="ids"></p>
-        <div id="turns" class="turns">
-          <p class="empty">Ask something. Every model call and tool call of the turn shows up here, the same steps that are sent to Sentry as spans.</p>
+        <div class="toolbar">
+          <div class="control">
+            <span id="run-label">Run</span>
+            <div id="view" class="seg" role="group" aria-labelledby="run-label">
+              <button type="button" data-value="both">Both, side by side</button>
+              <button type="button" data-value="before">v1 only</button>
+              <button type="button" data-value="after">v2 only</button>
+            </div>
+          </div>
+          <div class="control">
+            <span id="scale-label">Bar length</span>
+            <div id="scale" class="seg" role="group" aria-labelledby="scale-label">
+              <button type="button" data-value="tokens">Tokens</button>
+              <button type="button" data-value="time">Time</button>
+            </div>
+          </div>
+          <button type="button" id="new-chat">New conversation</button>
         </div>
-      </aside>
-    </main>
 
-    <script src="/app.js" defer></script>
+        <p id="announce" class="visually-hidden" role="status"></p>
+        <div id="turns"></div>
+        <ul id="legend" class="legend" aria-label="Colours in the model call bars"></ul>
+      </main>
+    </div>
+    <script src="app.js" type="module"></script>
   </body>
 </html>

@@ -4,27 +4,47 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Shaadi Desk: run replay</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="replay.css" />
   </head>
   <body>
-    <header>
-      <h1>Shaadi Desk: run replay</h1>
-      <p class="sub">Every model call and tool call from one benchmark run, v1 next to v2. The same steps were sent to Sentry as spans.</p>
-      <p id="meta" class="meta"></p>
-    </header>
-    <p id="banner" class="banner" hidden></p>
-    <main>
-      <section>
-        <h2>Totals</h2>
-        <div id="totals" class="table-wrap"></div>
-      </section>
-      <section>
-        <h2>Task</h2>
-        <div id="tasks" class="tabs" role="tablist"></div>
-        <div id="detail" class="detail"></div>
-        <div class="legend" id="legend"></div>
-      </section>
-    </main>
-    <script src="replay.js" defer></script>
+    <div class="page">
+      <header class="masthead">
+        <div>
+          <h1>Shaadi Desk: run replay</h1>
+          <p>Every model call and tool call from one benchmark run, v1 next to v2. These are the steps the agent sends to Sentry as spans.</p>
+        </div>
+        <nav id="nav" aria-label="Pages" hidden><a href="./">Live demo</a><a href="replay.html" aria-current="page">Run replay</a></nav>
+      </header>
+      <p id="banner" class="banner" hidden></p>
+      <main>
+        <p id="meta" class="meta"></p>
+        <section aria-labelledby="totals-title">
+          <h2 id="totals-title">Totals</h2>
+          <div id="totals" class="table-wrap" tabindex="0" role="region" aria-label="Totals table"></div>
+        </section>
+        <section aria-labelledby="task-title">
+          <h2 id="task-title">Task by task</h2>
+          <div id="tasks" class="tasks" role="group" aria-labelledby="task-title"></div>
+          <div class="toolbar">
+            <div id="repeat-control" class="control" hidden>
+              <span id="repeat-label">Run</span>
+              <div id="repeat" class="seg" role="group" aria-labelledby="repeat-label"></div>
+            </div>
+            <div class="control">
+              <span id="scale-label">Bar length</span>
+              <div id="scale" class="seg" role="group" aria-labelledby="scale-label">
+                <button type="button" data-value="tokens">Tokens</button>
+                <button type="button" data-value="time">Time</button>
+              </div>
+            </div>
+          </div>
+          <div id="detail"></div>
+          <ul id="legend" class="legend" aria-label="Colours in the model call bars"></ul>
+        </section>
+      </main>
+    </div>
+    <script src="replay.js" type="module"></script>
   </body>
 </html>
