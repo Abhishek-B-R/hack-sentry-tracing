@@ -166,7 +166,7 @@ if (outcome.error) span.setStatus({ code: SPAN_STATUS_ERROR, message: "internal_
 
    The split is done by character share and scaled to the real token count from the endpoint, so the six numbers add up to `gen_ai.usage.input_tokens`.
 
-   One catch: when I went looking after the benchmark, none of these six attributes was on any span in Sentry. My other `agent.*` attributes arrived. I have not confirmed why. The splits quoted below come from the benchmark results file, where the harness records the same figures.
+   One catch: I first named these `agent.context.tokens.*`, and after the benchmark none of the six was on any span in Sentry. My other `agent.*` attributes had arrived. It turned out every custom attribute of mine with "tokens" in its name was missing, while ones like `agent.tool.result_chars` were fine. I renamed them to `agent.context.size.*`, sent one more trace, and they showed up. The splits quoted below come from the benchmark results file, where the harness records the same figures for the benchmark run. The screenshot of the attributes in Sentry is from a trace sent after the rename.
 
 2. *What the model was told when a tool failed.* `gen_ai.tool.call.result` holds exactly the text handed back to the model. A second attribute, `agent.tool.error_message`, holds what actually went wrong. I assumed those would always be the same thing.
 
