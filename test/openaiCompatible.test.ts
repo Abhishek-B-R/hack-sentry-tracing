@@ -116,9 +116,11 @@ describe("OpenAICompatibleClient", () => {
       ],
     });
     const response = await client([json(body)]).instance.chat(request);
+    const generatedId = response.message.toolCalls[1]?.id ?? "";
+    assert.match(generatedId, /^call_.+/);
     assert.deepEqual(response.message.toolCalls, [
       { id: "call_a", name: "calculate", arguments: '{"expression":"2*3"}' },
-      { id: "call_2", name: "count_guests", arguments: '{"event":"wedding"}' },
+      { id: generatedId, name: "count_guests", arguments: '{"event":"wedding"}' },
     ]);
     assert.equal(response.message.content, "");
   });

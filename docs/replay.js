@@ -88,10 +88,24 @@ function renderRun(row) {
   return box;
 }
 
-function renderTask(rows, taskId) {
+function renderTask(rows, taskId, repeat = 1) {
   const detail = $("detail");
   detail.replaceChildren();
-  const own = rows.filter((row) => row.taskId === taskId && row.repeat === 1);
+  const ofTask = rows.filter((row) => row.taskId === taskId);
+  const repeats = [...new Set(ofTask.map((row) => row.repeat))].sort((a, b) => a - b);
+  if (repeats.length > 1) {
+    const picker = el("div", "tabs");
+    for (const number of repeats) {
+      const wrong = ofTask.some((row) => row.repeat === number && !row.correct);
+      const button = el("button", "", `run ${number}${wrong ? " ✗" : ""}`);
+      button.type = "button";
+      button.setAttribute("aria-selected", String(number === repeat));
+      button.addEventListener("click", () => renderTask(rows, taskId, number));
+      picker.append(button);
+    }
+    detail.append(picker);
+  }
+  const own = ofTask.filter((row) => row.repeat === repeat);
   const turns = [...new Set(own.map((row) => row.turn))].sort((a, b) => a - b);
   for (const turn of turns) {
     const block = el("div", "turn-block");
@@ -170,6 +184,15 @@ async function init() {
   $("meta").textContent =
     `Model ${meta.model} via ${meta.provider} · ${meta.guestCount} guests, seed ${meta.seed} · run at ${meta.startedAt}` +
     (meta.prices ? ` · priced at $${meta.prices.inputPerMTok} in / $${meta.prices.outputPerMTok} out per million tokens` : "");
+  const failed = rows.filter((row) => row.stopReason === "model_error").length;
+  const estimated = rows.filter((row) => row.usageEstimated).length;
+  if (!meta.isMockModel && (failed > 0 || estimated > 0)) {
+    const notes = [];
+    if (failed > 0) notes.push(`${failed} of ${rows.length} turns ended because a model request failed, so the totals are incomplete.`);
+    if (estimated > 0) notes.push(`Token counts for ${estimated} of ${rows.length} turns are estimates.`);
+    $("banner").hidden = false;
+    $("banner").textContent = notes.join(" ");
+  }
   if (meta.isMockModel) {
     const banner = $("banner");
     banner.hidden = false;
@@ -199,7 +222,8 @@ async function init() {
     });
     tabs.append(button);
   }
-  const fromHash = decodeURIComponent(location.hash.slice(1));
+  // Task ids are plain ASCII, so the hash needs no decoding (and a malformed one must not break the page).
+  const fromHash = location.hash.slice(1);
   if (taskIds.length > 0) renderTask(rows, taskIds.includes(fromHash) ? fromHash : taskIds[0]);
 }
 

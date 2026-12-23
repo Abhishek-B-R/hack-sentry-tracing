@@ -60,6 +60,8 @@ export class ModelError extends Error {
   override name = "ModelError";
   readonly code: string;
   readonly status: number | undefined;
+  /** How many retries were spent before giving up. */
+  retries = 0;
 
   constructor(code: string, message: string, status?: number) {
     super(message);

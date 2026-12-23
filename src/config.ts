@@ -44,6 +44,12 @@ export class ConfigError extends Error {
   override name = "ConfigError";
 }
 
+/** The line to print for a start-up failure: a plain message for user mistakes, the full error for anything else. */
+export function describeStartupError(error: unknown): unknown {
+  const badFlag = error instanceof TypeError && "code" in error && String(error.code).startsWith("ERR_PARSE_ARGS");
+  return error instanceof ConfigError || badFlag ? `Configuration problem: ${error.message}` : error;
+}
+
 type Env = Record<string, string | undefined>;
 
 function clean(value: string | undefined): string | undefined {
@@ -116,9 +122,11 @@ function readModel(env: Env): { model: ModelConfig | undefined; mockReason: stri
   if (isTruthy(env.USE_MOCK_MODEL)) {
     return { model: undefined, mockReason: "USE_MOCK_MODEL is set" };
   }
-  const baseUrl = clean(env.LLM_BASE_URL) ?? clean(env.OPENAI_BASE_URL);
+  const ownBaseUrl = clean(env.LLM_BASE_URL);
+  const baseUrl = ownBaseUrl ?? clean(env.OPENAI_BASE_URL);
   const modelName = clean(env.LLM_MODEL) ?? clean(env.OPENAI_MODEL);
-  const apiKey = clean(env.LLM_API_KEY) ?? clean(env.OPENAI_API_KEY);
+  // OPENAI_API_KEY is often set globally. Only use it with OPENAI_BASE_URL, never send it to whatever host LLM_BASE_URL names.
+  const apiKey = clean(env.LLM_API_KEY) ?? (ownBaseUrl ? undefined : clean(env.OPENAI_API_KEY));
   if (!baseUrl || !modelName) {
     const missing = [!baseUrl ? "LLM_BASE_URL" : "", !modelName ? "LLM_MODEL" : ""].filter(Boolean).join(" and ");
     return { model: undefined, mockReason: `${missing} not set` };

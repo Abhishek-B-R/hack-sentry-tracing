@@ -16,7 +16,7 @@ npm test
 npm run demo
 ```
 
-Expected: 110 tests pass. The demo prints a table for both agents using the scripted stand-in model. Those numbers are from the stand-in and must never appear in the post.
+Expected: 130 tests pass. The demo prints a table for both agents using the scripted stand-in model. Those numbers are from the stand-in and must never appear in the post.
 
 ## 1. Create the Sentry project (10 minutes)
 
@@ -89,7 +89,7 @@ This runs all eight tasks (ten turns) on both agents, three times, and writes:
 
 Benchmark traces go to the Sentry environment `bench`.
 
-If a run dies halfway (rate limit, network), run it again. Use only one complete run for the numbers in the post. To redo one task: `npm run bench -- --task venue-check`.
+If a run dies halfway (rate limit, network), run it again. If it prints a `warning:` line (failed model requests, or token counts the endpoint did not report), fix the cause and rerun instead of quoting it. Use only one complete run for the numbers in the post. To redo one task: `npm run bench -- --task venue-check`.
 
 **Read the per-turn table before going further.** The draft post expects certain things from v1. Check each one against your real run:
 
@@ -133,7 +133,7 @@ All from `bench-results/<your run>.md` unless marked Sentry.
 | N-68 | Sentry. Same as N-59 for v2. |
 | N-69, N-70 | Sentry. Explore > Traces, span search `gen_ai.operation.name:chat gen_ai.agent.name:shaadi-desk-v1`, sort by `gen_ai.usage.input_tokens` descending. |
 
-With `--repeat 3` the per-turn table has three rows per turn. Either quote one named repeat consistently or average them, and say which in the post.
+With `--repeat 3` the per-turn table has three rows per turn, numbered in the `run` column. The replay page has a run picker for the same thing. Either quote one named repeat consistently or average them, and say which in the post.
 
 ## 7. Take the screenshots
 

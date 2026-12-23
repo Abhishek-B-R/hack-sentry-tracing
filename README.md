@@ -45,7 +45,7 @@ One question from the terminal, with every step printed.
 npm test
 ```
 
-110 tests, all offline.
+130 tests, all offline.
 
 ## Configure a model and Sentry
 
@@ -54,9 +54,9 @@ Copy `.env.example` to `.env` and fill in what you have. Every variable is optio
 | Variable | What it does |
 |---|---|
 | `SENTRY_DSN` | Turns tracing on. Without it the agent runs the same and sends nothing. |
-| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Any OpenAI-compatible Chat Completions endpoint: OpenRouter, Groq, Together, Cerebras, a local Ollama. Without the first two, the mock model is used. |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | Any OpenAI-compatible Chat Completions endpoint: OpenRouter, Groq, Together, Cerebras, a local Ollama. Without the first two, the mock model is used. `OPENAI_API_KEY` is only used together with `OPENAI_BASE_URL`, never sent to `LLM_BASE_URL`. |
 | `LLM_PRICE_INPUT_PER_MTOK`, `LLM_PRICE_OUTPUT_PER_MTOK` | USD per million tokens. When set, cost is computed locally and sent to Sentry as `gen_ai.cost.*`. When unset, Sentry estimates cost from its own price list, if it knows the model. |
-| `SENTRY_CAPTURE_CONTENT=false` | Keeps prompts, answers, tool arguments and tool results out of Sentry. Token counts and timings are still sent. |
+| `SENTRY_CAPTURE_CONTENT=false` | Keeps prompts, answers, tool arguments, tool results and error messages out of Sentry. Error codes are still sent. Token counts and timings are still sent. |
 | `GUEST_COUNT`, `DATA_SEED` | Size and seed of the synthetic wedding. Default 240 guests. Lower the count for models with a small context window. |
 
 The full list is in `.env.example`.
@@ -137,7 +137,7 @@ src/bench.ts              runs every task in both versions and prints the table
 src/server.ts, web/       the web demo
 src/cli.ts                one question from the terminal
 docs/                     static replay page for a benchmark run
-test/                     110 offline tests, including the real SDK's envelopes
+test/                     130 offline tests, including the real SDK's envelopes
 ```
 
 Other documents: `RESEARCH.md` (challenge rules, Sentry docs, the field), `IDEA.md` (why this agent), `POST.md` (the write-up), `OWNER-TODO.md` (steps to produce real traces and publish).

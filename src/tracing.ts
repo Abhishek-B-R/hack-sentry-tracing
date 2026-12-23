@@ -6,7 +6,7 @@
  */
 import * as Sentry from "@sentry/node";
 import type { AppConfig, Mode } from "./config.ts";
-import { AGENT_NAMES } from "./config.ts";
+import { AGENT_NAMES, ConfigError } from "./config.ts";
 import type { ChatMessage, ChatResponse, ToolSchema } from "./model/types.ts";
 import type { Cost } from "./tokens.ts";
 import { messageChars, toolSchemaChars } from "./tokens.ts";
@@ -48,8 +48,19 @@ export function initSentry(config: AppConfig, env: Record<string, string | undef
     debug: ["1", "true", "yes", "on"].includes((env.SENTRY_DEBUG ?? "").trim().toLowerCase()),
     // Never attach sentry-trace or baggage headers to requests going to the model provider.
     tracePropagationTargets: [],
+    // On by default in the SDK. Bodies and stack variables would carry prompts, and possibly the model API key.
+    dataCollection: { httpBodies: [], stackFrameVariables: false },
+    beforeSend: (event) => (capture.content ? event : redactErrorEvent(event)),
   });
+  if (!Sentry.getClient()?.getDsn()) throw new ConfigError("SENTRY_DSN is not a valid DSN. Copy it from Project Settings > Client Keys (DSN)");
   return { enabled: true, capture };
+}
+
+/** Error messages can quote prompts, tool arguments or provider replies. Keeps type and stack, drops the words. */
+export function redactErrorEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
+  delete event.breadcrumbs;
+  for (const exception of event.exception?.values ?? []) exception.value = "[content capture is off]";
+  return event;
 }
 
 interface SamplingInput {
@@ -68,8 +79,9 @@ export function tracesSampler({ attributes, inheritOrSampleWith }: SamplingInput
   return inheritOrSampleWith(1);
 }
 
-export async function flushSentry(timeoutMs = 5_000): Promise<void> {
-  if (Sentry.getClient()) await Sentry.flush(timeoutMs);
+/** Resolves to false when Sentry is on but not everything was sent before the timeout. */
+export async function flushSentry(timeoutMs = 10_000): Promise<boolean> {
+  return Sentry.getClient() ? Sentry.flush(timeoutMs) : true;
 }
 
 /* --------------------------- message conversion --------------------------- */
@@ -204,10 +216,20 @@ export function contextLedgerChars(messages: readonly ChatMessage[], tools: read
   return ledger;
 }
 
-/** Splits the real input token count across sources in proportion to their characters. */
+/** Splits the real input token count across sources in proportion to their characters. The parts add up to the input exactly. */
 export function scaleLedgerToTokens(chars: ContextLedger, inputTokens: number): ContextLedger {
   const total = Object.values(chars).reduce((sum, value) => sum + value, 0);
-  const scale = (value: number): number => (total === 0 ? 0 : Math.round((value / total) * inputTokens));
+  // Round the running total, not each part, so rounding errors cannot accumulate.
+  let charsSoFar = 0;
+  let tokensSoFar = 0;
+  const scale = (value: number): number => {
+    if (total === 0) return 0;
+    charsSoFar += value;
+    const upTo = Math.round((charsSoFar / total) * inputTokens);
+    const share = upTo - tokensSoFar;
+    tokensSoFar = upTo;
+    return share;
+  };
   return {
     system: scale(chars.system),
     toolDefinitions: scale(chars.toolDefinitions),
@@ -408,7 +430,8 @@ export function toolSpanEnd(outcome: ToolOutcome, capture: CaptureSettings): Att
   if (outcome.error) {
     attributes["error.type"] = outcome.error.code;
     // The real reason, even when the harness showed the model something vaguer.
-    attributes["agent.tool.error_message"] = truncateText(outcome.error.message, 500);
+    // It can quote the arguments, so it counts as content.
+    if (capture.content) attributes["agent.tool.error_message"] = truncateText(outcome.error.message, 500);
   }
   if (capture.content) attributes["gen_ai.tool.call.result"] = truncateText(outcome.content, capture.maxAttributeChars);
   return attributes;

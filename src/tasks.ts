@@ -112,7 +112,7 @@ export const TASKS: readonly Task[] = [
               { label: "venue capacity", value: venue.capacity, kind: "count" },
             ],
             mustMatch: /\b(free|available)\b/i,
-            mustNotMatch: /\b(not|isn't|is not|un)\s*(free|available)\b|\bunavailable\b|\balready booked\b/i,
+            mustNotMatch: /\b(?:not|cannot|\w+n't)\s+(?:\w+\s+){0,2}(?:free|available)\b|\bunavailable\b|(?<!\bnot )\balready booked\b/i,
           };
         },
       },
@@ -241,7 +241,8 @@ export const TASKS: readonly Task[] = [
 /** Amounts within half a percent count as a match, so "₹31.4 lakh" passes for ₹31,42,500 but ₹12 never passes for ₹12 lakh. */
 const AMOUNT_TOLERANCE = 0.005;
 
-export function checkAnswer(answer: string, expectation: Expectation): CheckResult {
+export function checkAnswer(rawAnswer: string, expectation: Expectation): CheckResult {
+  const answer = rawAnswer.replace(/\u2019/g, "'");
   const found = extractNumbers(answer);
   const missing = expectation.numbers.filter((expected) => {
     const tolerance = expected.kind === "count" ? 0 : Math.max(1, Math.abs(expected.value) * AMOUNT_TOLERANCE);

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import * as Sentry from "@sentry/node";
 import { createSession } from "./agent.ts";
 import type { Session } from "./agent.ts";
-import { AGENT_NAMES, ConfigError } from "./config.ts";
+import { AGENT_NAMES, describeStartupError } from "./config.ts";
 import type { Mode } from "./config.ts";
 import { createRuntime } from "./runtime.ts";
 import type { Runtime } from "./runtime.ts";
@@ -106,6 +106,8 @@ export function createApp(runtime: Runtime): Server {
 
   const handleChat = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const { mode, message, sessionId } = parseChatRequest(await readJsonBody(request));
+    // Checked before a session is created, so a burst of rejected requests cannot push out real conversations.
+    if (activeTurns >= MAX_CONCURRENT_TURNS) throw new HttpError(429, "The demo is busy, try again in a moment");
     const now = Date.now();
     // A known id continues that conversation. Anything else gets a fresh, server-generated id.
     let entry = sessionId ? sessions.get(sessionId) : undefined;
@@ -117,9 +119,10 @@ export function createApp(runtime: Runtime): Server {
       sessions.set(entry.session.id, entry);
     }
     if (entry.busy) throw new HttpError(409, "This conversation is still answering the previous message");
-    if (activeTurns >= MAX_CONCURRENT_TURNS) throw new HttpError(429, "The demo is busy, try again in a moment");
 
     entry.busy = true;
+    // Taken now because a failed turn is rolled back and does not advance the counter.
+    const turn = entry.session.turns + 1;
     activeTurns += 1;
     // The request span is the trace root; give it a name that says what it is.
     const requestSpan = Sentry.getActiveSpan();
@@ -129,7 +132,7 @@ export function createApp(runtime: Runtime): Server {
       sendJson(response, 200, {
         sessionId: entry.session.id,
         agent: AGENT_NAMES[mode],
-        turn: entry.session.turns,
+        turn,
         answer: result.answer,
         stopReason: result.stopReason,
         steps: result.steps,
@@ -153,7 +156,7 @@ export function createApp(runtime: Runtime): Server {
   };
 
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const path = (request.url ?? "/").split("?", 1)[0] ?? "/";
     if (request.method === "GET" && path === "/api/info") {
       sendJson(response, 200, {
         model: runtime.model.model,
@@ -183,6 +186,8 @@ export function createApp(runtime: Runtime): Server {
 
   return createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
+      // The client went away mid-request. Nobody is left to answer and nothing is wrong here.
+      if (request.destroyed && !request.complete && !(error instanceof HttpError)) return;
       const status = error instanceof HttpError ? error.status : 500;
       // Client mistakes get their message back; anything else is logged here and kept vague on the wire.
       if (status === 500) console.error(error);
@@ -219,7 +224,7 @@ async function main(): Promise<void> {
 
 if (import.meta.main) {
   main().catch((error: unknown) => {
-    console.error(error instanceof ConfigError ? `Configuration problem: ${error.message}` : error);
+    console.error(describeStartupError(error));
     process.exitCode = 1;
   });
 }

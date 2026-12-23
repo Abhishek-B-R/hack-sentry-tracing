@@ -59,7 +59,8 @@ export function validateArgs(schema: ParametersSchema, args: ToolArgs): string[]
     if (args[key] === undefined || args[key] === null) problems.push(`missing required argument "${key}"`);
   }
   for (const [key, value] of Object.entries(args)) {
-    const property = schema.properties[key];
+    // Own keys only: a model can send any name, including "constructor".
+    const property = Object.hasOwn(schema.properties, key) ? schema.properties[key] : undefined;
     if (!property) {
       const known = Object.keys(schema.properties).join(", ") || "none";
       problems.push(`unknown argument "${key}" (allowed: ${known})`);

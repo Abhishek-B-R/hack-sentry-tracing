@@ -9,7 +9,7 @@ const LEDGER_PARTS = [
   ["toolResultsStale", "tool results, earlier turns"],
 ];
 
-const state = { mode: "after", sessionId: undefined, busy: false, turn: 0 };
+const state = { mode: "after", sessionId: undefined, busy: false };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, className, text) => {
@@ -31,13 +31,13 @@ function setBusy(busy) {
 
 function resetConversation() {
   state.sessionId = undefined;
-  state.turn = 0;
   $("messages").replaceChildren();
   $("turns").replaceChildren(el("p", "empty", "Ask something. Every model call and tool call of the turn shows up here, the same steps that are sent to Sentry as spans."));
   $("ids").replaceChildren();
 }
 
 function setMode(mode) {
+  if (mode === state.mode) return;
   state.mode = mode;
   $("mode-before").setAttribute("aria-pressed", String(mode === "before"));
   $("mode-after").setAttribute("aria-pressed", String(mode === "after"));
@@ -141,6 +141,9 @@ async function ask(question) {
     });
     const data = await response.json().catch(() => ({ error: "The server sent an unreadable response" }));
     if (!response.ok) throw new Error(data.error || `Request failed with status ${response.status}`);
+    if (state.sessionId && data.sessionId !== state.sessionId) {
+      pending.before(el("li", "assistant pending", "The earlier conversation expired on the server, so this answer starts a new one."));
+    }
     state.sessionId = data.sessionId;
     pending.className = `assistant${data.stopReason === "final_answer" ? "" : " failed"}`;
     pending.textContent = data.answer;

@@ -217,7 +217,7 @@ export function parseAmountNaive(text: string): number {
 }
 ```
 
-`parseFloat("12 lakh")` is `12`. It does not throw and it does not return `NaN`. It reads the digits, stops at the space and is satisfied. So `₹3,00,000` came through correctly, and the ₹12 lakh venue was added to the total as twelve rupees. Every large payment in the ledger was written in lakh, so the biggest entries were exactly the ones that vanished.
+`parseFloat("12 lakh")` is `12`. It does not throw and it does not return `NaN`. It reads the digits, stops at the space and is satisfied. So `₹3,00,000` came through correctly, and the ₹12 lakh venue was added to the total as twelve rupees. Six of the nine agreed amounts were written in lakh, including the four largest, so the biggest bookings were exactly the ones that vanished.
 
 No amount of looking at latency or token charts would have found this. What found it was having the tool's input and output on the span, next to a grade that said the answer was wrong.
 
@@ -320,6 +320,10 @@ export function parseAmountINR(text: string): number {
   const cleaned = text.toLowerCase().replace(/₹|rs\.?|inr/g, " ").replace(/,/g, "").trim();
   const match = new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(${UNIT_PATTERN})?\\b`).exec(cleaned);
   if (!match || match[1] === undefined) throw new AmountParseError(`Cannot read "${text}" as a rupee amount`);
+  if (!HARMLESS_SUFFIX.test(cleaned.slice(match[0].length).trim())) {
+    // "12-13 lakh" or "1 lakh 50 thousand": reading only the first number would be quietly wrong.
+    throw new AmountParseError(`Cannot read all of "${text}" as one rupee amount`);
+  }
   const multiplier = match[2] ? UNIT_MULTIPLIERS[match[2]] : 1;
   if (multiplier === undefined) throw new AmountParseError(`Unknown unit in "${text}"`);
   return Math.round(Number(match[1]) * multiplier);

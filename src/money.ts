@@ -10,6 +10,8 @@ export class AmountParseError extends Error {
 const UNIT_MULTIPLIERS: Record<string, number> = {
   k: 1_000,
   thousand: 1_000,
+  million: 1_000_000,
+  millions: 1_000_000,
   l: 100_000,
   lac: 100_000,
   lacs: 100_000,
@@ -20,7 +22,7 @@ const UNIT_MULTIPLIERS: Record<string, number> = {
   crores: 10_000_000,
 };
 
-const UNIT_PATTERN = "crores?|cr|lakhs?|lacs?|thousand|l|k";
+const UNIT_PATTERN = "crores?|cr|lakhs?|lacs?|millions?|thousand|l|k";
 
 /**
  * v1 parser, kept on purpose. It strips the rupee sign and commas and hands the
@@ -32,7 +34,13 @@ export function parseAmountNaive(text: string): number {
   return Number.isNaN(value) ? 0 : value;
 }
 
-/** v2 parser: understands Indian digit grouping and lakh / crore / k units. Returns whole rupees. */
+/** What may follow an amount without changing it: "/-", "only", "per plate". */
+const HARMLESS_SUFFIX = /^(?:\/-)?\s*(?:only|per plate|\/\s*plate)?\.?$/;
+
+/**
+ * v2 parser: understands Indian digit grouping and lakh / crore / k units. Returns
+ * whole rupees, and throws when any part of the text was not understood.
+ */
 export function parseAmountINR(text: string): number {
   const cleaned = text
     .toLowerCase()
@@ -42,6 +50,10 @@ export function parseAmountINR(text: string): number {
   const match = new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(${UNIT_PATTERN})?\\b`).exec(cleaned);
   if (!match || match[1] === undefined) {
     throw new AmountParseError(`Cannot read "${text}" as a rupee amount`);
+  }
+  if (!HARMLESS_SUFFIX.test(cleaned.slice(match[0].length).trim())) {
+    // "12-13 lakh" or "1 lakh 50 thousand": reading only the first number would be quietly wrong.
+    throw new AmountParseError(`Cannot read all of "${text}" as one rupee amount`);
   }
   const multiplier = match[2] ? UNIT_MULTIPLIERS[match[2]] : 1;
   if (multiplier === undefined) {

@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createSession } from "./agent.ts";
 import type { StepRecord, TurnResult } from "./agent.ts";
-import { AGENT_NAMES, ConfigError, MODES } from "./config.ts";
+import { AGENT_NAMES, ConfigError, describeStartupError, MODES } from "./config.ts";
 import type { Mode } from "./config.ts";
 import { createRuntime } from "./runtime.ts";
 import type { Runtime } from "./runtime.ts";
@@ -38,6 +38,8 @@ export interface BenchRow {
   toolDurationMs: number;
   inputTokens: number;
   outputTokens: number;
+  /** True when the endpoint reported no usage for some call, so the token counts are not measurements. */
+  usageEstimated: boolean;
   costUsd: number | undefined;
   conversationId: string;
   traceId: string | undefined;
@@ -87,6 +89,7 @@ function toRow(task: Task, turnIndex: number, mode: Mode, repeat: number, prompt
     toolDurationMs,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
+    usageEstimated: result.usageEstimated,
     costUsd: result.costUsd,
     conversationId,
     traceId: result.traceId,
@@ -109,8 +112,10 @@ export async function runBench(runtime: Runtime, options: BenchOptions): Promise
           first = false;
           const expectation = turn.expected(runtime.dataset);
           const result = await runtime.agents[mode].runTurn(session, turn.prompt, {
-            evaluate: (answer) => {
-              const check = checkAnswer(answer, expectation);
+            evaluate: (answer, stopReason) => {
+              // Without a final answer the text is the harness's own message, and any digits in it mean nothing.
+              const check =
+                stopReason === "final_answer" ? checkAnswer(answer, expectation) : { correct: false, detail: `no final answer: ${stopReason}` };
               return { taskId: task.id, correct: check.correct, expected: describeExpectation(expectation), detail: check.detail };
             },
           });
@@ -166,10 +171,12 @@ function table(headers: string[], lines: string[][], markdown: boolean): string 
 }
 
 export function renderReport(rows: readonly BenchRow[], modes: readonly Mode[], markdown: boolean): string {
+  const repeated = rows.some((row) => row.repeat > 1);
   const perTurn = table(
-    ["task", "turn", "agent", "ok", "model calls", "tool calls", "tool errors", "latency", "tool time", "tokens in", "tokens out", "cost", "stop"],
+    ["task", ...(repeated ? ["run"] : []), "turn", "agent", "ok", "model calls", "tool calls", "tool errors", "latency", "tool time", "tokens in", "tokens out", "cost", "stop"],
     rows.map((row) => [
       row.taskId,
+      ...(repeated ? [String(row.repeat)] : []),
       String(row.turn),
       AGENT_NAMES[row.mode],
       row.correct ? "yes" : "NO",
@@ -211,6 +218,20 @@ export function renderReport(rows: readonly BenchRow[], modes: readonly Mode[], 
     markdown,
   );
   return markdown ? `### Per turn\n\n${perTurn}\n\n### Totals\n\n${totals}\n` : `${perTurn}\n\n${totals}\n`;
+}
+
+/** Reasons not to quote a run as it stands. Printed after the run and saved with the tables. */
+export function runWarnings(rows: readonly BenchRow[]): string[] {
+  const warnings: string[] = [];
+  const failed = rows.filter((row) => row.stopReason === "model_error").length;
+  if (failed > 0) {
+    warnings.push(`${failed} of ${rows.length} turns ended because a model request failed. Their latency and token counts are incomplete, so do not quote these totals.`);
+  }
+  const estimated = rows.filter((row) => row.usageEstimated).length;
+  if (estimated > 0) {
+    warnings.push(`The endpoint did not report token usage for ${estimated} of ${rows.length} turns. Their token counts (and cost) are estimates.`);
+  }
+  return warnings;
 }
 
 /* ----------------------------------- CLI ---------------------------------- */
@@ -264,14 +285,18 @@ async function main(): Promise<void> {
       if (!row.correct) console.log(`     ${row.checkDetail}`);
     },
   });
-  await flushSentry();
+  const flushed = await flushSentry();
+  // The mock's counts are always estimates, and it already carries its own notice.
+  const warnings = runtime.model.isMock ? [] : runWarnings(rows);
 
   console.log(`\n${renderReport(rows, cli.modes, false)}`);
   if (runtime.model.isMock) console.log("These numbers come from the scripted mock model. They show that the pipeline works, not how a model performs.\n");
 
+  for (const warning of warnings) console.log(`warning: ${warning}\n`);
+
   const directory = "bench-results";
   mkdirSync(directory, { recursive: true });
-  const stamp = startedAt.toISOString().replace(/[:.]/g, "").slice(0, 15);
+  const stamp = startedAt.toISOString().replace(/[-:.]/g, "");
   const slug = runtime.model.model.replace(/[^a-zA-Z0-9._-]+/g, "_");
   const base = runtime.model.isMock ? "mock-latest" : `${slug}-${stamp}`;
   const meta = {
@@ -286,7 +311,7 @@ async function main(): Promise<void> {
     repeat: cli.repeat,
   };
   writeFileSync(join(directory, `${base}.json`), `${JSON.stringify({ meta, rows }, null, 2)}\n`);
-  const header = `Model: \`${meta.model}\` via ${meta.provider}. ${meta.guestCount} guests, seed ${meta.seed}, ${meta.startedAt}.${meta.isMockModel ? " MOCK MODEL: not real measurements." : ""}\n\n`;
+  const header = `Model: \`${meta.model}\` via ${meta.provider}. ${meta.guestCount} guests, seed ${meta.seed}, ${meta.startedAt}.${meta.isMockModel ? " MOCK MODEL: not real measurements." : ""}\n\n${warnings.map((warning) => `Warning: ${warning}\n\n`).join("")}`;
   writeFileSync(join(directory, `${base}.md`), header + renderReport(rows, cli.modes, true));
   console.log(`Saved ${join(directory, `${base}.json`)} and ${join(directory, `${base}.md`)}`);
   if (cli.publish) {
@@ -295,12 +320,18 @@ async function main(): Promise<void> {
     writeFileSync(target, `${JSON.stringify({ meta, rows })}\n`);
     console.log(`Wrote ${target} for the replay page (docs/index.html).`);
   }
-  if (runtime.sentry.enabled) console.log("Traces were sent to Sentry. Each row's traceId and conversationId are in the JSON file.");
+  if (runtime.sentry.enabled) {
+    console.log(
+      flushed
+        ? "Traces were handed to Sentry. Each row's traceId and conversationId are in the JSON file."
+        : "warning: not every trace reached Sentry before the timeout. Run again with SENTRY_DEBUG=1 to see why.",
+    );
+  }
 }
 
 if (import.meta.main) {
   main().catch(async (error: unknown) => {
-    console.error(error instanceof ConfigError ? `Configuration problem: ${error.message}` : error);
+    console.error(describeStartupError(error));
     await flushSentry();
     process.exitCode = 1;
   });

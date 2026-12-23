@@ -142,7 +142,7 @@ export function createSession(mode: Mode, options: { id?: string; userId?: strin
 
 export interface RunOptions {
   /** Grades the final answer. Runs inside the agent span so the verdict lands on it. */
-  evaluate?: (answer: string) => EvalOutcome;
+  evaluate?: (answer: string, stopReason: StopReason) => EvalOutcome;
 }
 
 export interface AgentOptions {
@@ -223,7 +223,7 @@ export class Agent {
         result.traceId = Sentry.getClient() ? span.spanContext().traceId : undefined;
         span.setAttributes(agentSpanEnd({ ...result }, this.#capture));
         if (options.evaluate) {
-          result.evaluation = options.evaluate(result.answer);
+          result.evaluation = options.evaluate(result.answer, result.stopReason);
           span.setAttributes(evalAttributes(result.evaluation));
         }
         if (result.stopReason !== "final_answer") {
@@ -377,6 +377,8 @@ export class Agent {
         } catch (error) {
           const code = error instanceof ModelError ? error.code : "model_client_crashed";
           const message = error instanceof Error ? error.message : String(error);
+          const retries = error instanceof ModelError ? error.retries : 0;
+          span.setAttribute("agent.model.retries", retries);
           span.setStatus({ code: SPAN_STATUS_ERROR, message: "internal_error" });
           span.setAttribute("error.type", code);
           Sentry.captureException(error);
@@ -388,7 +390,7 @@ export class Agent {
             outputTokens: 0,
             toolCallsRequested: 0,
             finishReason: "error",
-            retries: 0,
+            retries,
             contextTokens: scaleLedgerToTokens(contextLedgerChars(messages, this.#toolSchemas), 0),
             error: message,
           };

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ModelConfig } from "../config.ts";
 import { estimateRequestTokens } from "../tokens.ts";
 import { ModelError } from "./types.ts";
@@ -22,6 +23,19 @@ function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Several servers parse the arguments of earlier tool calls and reject the whole
+ * request when they are not a JSON object. A malformed call must stay a tool error
+ * the model can recover from, so it is replayed with empty arguments.
+ */
+function toWireArguments(raw: string): string {
+  try {
+    return isObject(JSON.parse(raw)) ? raw : "{}";
+  } catch {
+    return "{}";
+  }
+}
+
 function toWireMessage(message: ChatMessage): Json {
   switch (message.role) {
     case "system":
@@ -35,7 +49,7 @@ function toWireMessage(message: ChatMessage): Json {
         wire.tool_calls = message.toolCalls.map((call) => ({
           id: call.id,
           type: "function",
-          function: { name: call.name, arguments: call.arguments },
+          function: { name: call.name, arguments: toWireArguments(call.arguments) },
         }));
       }
       return wire;
@@ -50,19 +64,34 @@ function readNonNegativeInt(value: unknown): number | undefined {
 function parseToolCalls(raw: unknown): ToolCall[] {
   if (!Array.isArray(raw)) return [];
   const calls: ToolCall[] = [];
-  raw.forEach((item, index) => {
-    if (!isObject(item) || !isObject(item.function)) return;
+  for (const item of raw) {
+    if (!isObject(item) || !isObject(item.function)) continue;
     const name = item.function.name;
-    if (typeof name !== "string" || name === "") return;
+    if (typeof name !== "string" || name === "") continue;
     const args = item.function.arguments;
     calls.push({
-      id: typeof item.id === "string" && item.id !== "" ? item.id : `call_${index + 1}`,
+      // The generated id must be unique across the conversation, not just this response: results are matched by id.
+      id: typeof item.id === "string" && item.id !== "" ? item.id : `call_${randomUUID()}`,
       name,
       // Some endpoints return arguments as an object rather than a JSON string.
       arguments: typeof args === "string" ? args : JSON.stringify(args ?? {}),
     });
-  });
+  }
   return calls;
+}
+
+/** Message content is a string, or on some endpoints a list of typed parts. */
+function readContent(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  if (!Array.isArray(raw)) return "";
+  return raw.map((part) => (isObject(part) && part.type === "text" && typeof part.text === "string" ? part.text : "")).join("");
+}
+
+/** Some open-weight models return their reasoning inline as a leading <think> block. It is not part of the answer. */
+function splitInlineReasoning(content: string): { content: string; reasoning: string | undefined } {
+  const match = /^\s*<think>([\s\S]*?)<\/think>\s*/.exec(content);
+  if (!match) return { content, reasoning: undefined };
+  return { content: content.slice(match[0].length), reasoning: match[1]?.trim() || undefined };
 }
 
 function parseUsage(raw: unknown, request: ChatRequest, content: string, toolCalls: ToolCall[]): TokenUsage {
@@ -90,7 +119,7 @@ function parseUsage(raw: unknown, request: ChatRequest, content: string, toolCal
 }
 
 function retryDelayMs(attempt: number, retryAfterHeader: string | null): number {
-  const retryAfterSeconds = retryAfterHeader === null ? Number.NaN : Number(retryAfterHeader);
+  const retryAfterSeconds = !retryAfterHeader?.trim() ? Number.NaN : Number(retryAfterHeader);
   if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
     return Math.min(retryAfterSeconds * 1_000, MAX_BACKOFF_MS);
   }
@@ -137,6 +166,7 @@ export class OpenAICompatibleClient implements ModelClient {
       const outcome = await this.#attempt(payload);
       if (outcome.ok) return this.#parse(outcome.json, request, attempt);
       lastError = outcome.error;
+      lastError.retries = attempt;
       if (!outcome.retryable || attempt === MAX_RETRIES) break;
       await this.#sleep(retryDelayMs(attempt, outcome.retryAfter));
     }
@@ -150,6 +180,7 @@ export class OpenAICompatibleClient implements ModelClient {
     if (this.#config.apiKey) headers.authorization = `Bearer ${this.#config.apiKey}`;
 
     let response: Response;
+    let text: string;
     try {
       response = await this.#fetch(`${this.#config.baseUrl}/chat/completions`, {
         method: "POST",
@@ -157,6 +188,8 @@ export class OpenAICompatibleClient implements ModelClient {
         body: payload,
         signal: AbortSignal.timeout(this.#timeoutMs),
       });
+      // Reading the body can fail the same ways the request can: a timeout or a dropped connection.
+      text = await response.text();
     } catch (error) {
       const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
       const detail = error instanceof Error ? error.message : String(error);
@@ -170,7 +203,6 @@ export class OpenAICompatibleClient implements ModelClient {
       };
     }
 
-    const text = await response.text();
     if (!response.ok) {
       const preview = text.slice(0, ERROR_BODY_PREVIEW_CHARS).replace(/\s+/g, " ");
       return {
@@ -180,8 +212,9 @@ export class OpenAICompatibleClient implements ModelClient {
         error: new ModelError(`model_http_${response.status}`, `Model endpoint returned HTTP ${response.status}: ${preview}`, response.status),
       };
     }
+    let json: unknown;
     try {
-      return { ok: true, json: JSON.parse(text) };
+      json = JSON.parse(text);
     } catch {
       return {
         ok: false,
@@ -190,6 +223,18 @@ export class OpenAICompatibleClient implements ModelClient {
         error: new ModelError("model_bad_response", "Model endpoint returned a body that is not JSON"),
       };
     }
+    if (isObject(json) && isObject(json.error) && !Array.isArray(json.choices)) {
+      // Gateways such as OpenRouter report upstream failures as HTTP 200 with an error object.
+      const status = typeof json.error.code === "number" ? json.error.code : undefined;
+      const detail = typeof json.error.message === "string" ? json.error.message.slice(0, ERROR_BODY_PREVIEW_CHARS) : "no message";
+      return {
+        ok: false,
+        retryable: status !== undefined && RETRYABLE_STATUS.has(status),
+        retryAfter: response.headers.get("retry-after"),
+        error: new ModelError(status === undefined ? "model_error_payload" : `model_http_${status}`, `Model endpoint returned an error: ${detail}`, status),
+      };
+    }
+    return { ok: true, json };
   }
 
   #parse(json: unknown, request: ChatRequest, retries: number): ChatResponse {
@@ -198,9 +243,10 @@ export class OpenAICompatibleClient implements ModelClient {
       throw new ModelError("model_bad_response", "Model response has no choices[0].message");
     }
     const wire = choice.message;
-    const content = typeof wire.content === "string" ? wire.content : "";
+    const rawContent = readContent(wire.content);
+    const { content, reasoning: inlineReasoning } = splitInlineReasoning(rawContent);
     const toolCalls = parseToolCalls(wire.tool_calls);
-    const reasoningRaw = wire.reasoning_content ?? wire.reasoning;
+    const reasoningRaw = wire.reasoning_content ?? wire.reasoning ?? inlineReasoning;
     const message: ChatResponse["message"] = { role: "assistant", content, toolCalls };
     if (typeof reasoningRaw === "string" && reasoningRaw !== "") message.reasoning = reasoningRaw;
 
@@ -209,7 +255,7 @@ export class OpenAICompatibleClient implements ModelClient {
       model: typeof json.model === "string" && json.model !== "" ? json.model : this.#config.model,
       message,
       finishReason: typeof choice.finish_reason === "string" ? choice.finish_reason : toolCalls.length > 0 ? "tool_calls" : "stop",
-      usage: parseUsage(json.usage, request, content, toolCalls),
+      usage: parseUsage(json.usage, request, rawContent, toolCalls),
       retries,
     };
   }

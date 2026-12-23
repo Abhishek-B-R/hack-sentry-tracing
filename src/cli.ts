@@ -6,7 +6,7 @@
  */
 import { parseArgs } from "node:util";
 import { createSession } from "./agent.ts";
-import { AGENT_NAMES, ConfigError } from "./config.ts";
+import { AGENT_NAMES, ConfigError, describeStartupError } from "./config.ts";
 import { createRuntime } from "./runtime.ts";
 import { flushSentry } from "./tracing.ts";
 
@@ -46,12 +46,12 @@ async function main(): Promise<void> {
   const cost = result.costUsd === undefined ? "" : `, $${result.costUsd.toFixed(5)}`;
   console.log(`${formatMs(result.durationMs)}, ${result.inputTokens} tokens in, ${result.outputTokens} out${cost}, stop: ${result.stopReason}`);
   if (result.traceId) console.log(`Sentry trace: ${result.traceId}  conversation: ${session.id}`);
-  await flushSentry();
+  if (!(await flushSentry())) console.error("Warning: not every trace reached Sentry before the timeout.");
   if (result.stopReason !== "final_answer") process.exitCode = 2;
 }
 
 main().catch(async (error: unknown) => {
-  console.error(error instanceof ConfigError ? `Configuration problem: ${error.message}` : error);
+  console.error(describeStartupError(error));
   await flushSentry();
   process.exitCode = 1;
 });
