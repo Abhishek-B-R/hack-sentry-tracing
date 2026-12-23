@@ -5,6 +5,7 @@
  *   npm run bench                     both versions, every task
  *   npm run bench -- --mode after     one version
  *   npm run bench -- --task venue-check --repeat 3
+ *   npm run demo                      the same run on the scripted mock model, offline
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -213,10 +214,10 @@ export function renderReport(rows: readonly BenchRow[], modes: readonly Mode[], 
 
 /* ----------------------------------- CLI ---------------------------------- */
 
-function parseCli(argv: string[]): { modes: Mode[]; tasks: readonly Task[]; repeat: number } {
+function parseCli(argv: string[]): { modes: Mode[]; tasks: readonly Task[]; repeat: number; mock: boolean } {
   const { values } = parseArgs({
     args: argv,
-    options: { mode: { type: "string", default: "both" }, task: { type: "string" }, repeat: { type: "string", default: "1" } },
+    options: { mode: { type: "string", default: "both" }, task: { type: "string" }, repeat: { type: "string", default: "1" }, mock: { type: "boolean", default: false } },
     strict: true,
   });
   let modes: Mode[];
@@ -231,7 +232,7 @@ function parseCli(argv: string[]): { modes: Mode[]; tasks: readonly Task[]; repe
   }
   const repeat = Number(values.repeat);
   if (!Number.isInteger(repeat) || repeat < 1 || repeat > 20) throw new ConfigError(`--repeat must be an integer from 1 to 20, got "${values.repeat}"`);
-  return { modes, tasks, repeat };
+  return { modes, tasks, repeat, mock: values.mock };
 }
 
 function readDelayMs(): number {
@@ -245,13 +246,16 @@ function readDelayMs(): number {
 async function main(): Promise<void> {
   const cli = parseCli(process.argv.slice(2));
   const delayMs = readDelayMs();
+  if (cli.mock) process.env.USE_MOCK_MODEL = "1";
   const runtime = createRuntime({ environment: "bench" });
   for (const notice of runtime.notices) console.log(`note: ${notice}`);
   console.log(`model: ${runtime.model.model} (${runtime.model.provider}), guests: ${runtime.config.guestCount}, seed: ${runtime.config.seed}\n`);
 
   const startedAt = new Date();
   const rows = await runBench(runtime, {
-    ...cli,
+    modes: cli.modes,
+    tasks: cli.tasks,
+    repeat: cli.repeat,
     delayMs,
     onRow: (row) => {
       const verdict = row.correct ? "ok " : "NO ";

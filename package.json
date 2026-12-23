@@ -8,6 +8,20 @@
   "engines": {
     "node": ">=22.18"
   },
+  "scripts": {
+    "prestart": "node scripts/ensure-deps.mjs",
+    "start": "node src/server.ts",
+    "predemo": "node scripts/ensure-deps.mjs",
+    "demo": "node src/bench.ts --mock",
+    "prebench": "node scripts/ensure-deps.mjs",
+    "bench": "node src/bench.ts",
+    "preask": "node scripts/ensure-deps.mjs",
+    "ask": "node src/cli.ts",
+    "pretest": "node scripts/ensure-deps.mjs",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test"
+  },
   "dependencies": {
     "@sentry/node": "11.29.0"
   },

@@ -29,7 +29,10 @@ export function createModelClient(config: AppConfig): ModelClient {
 export function createRuntime(overrides: { environment?: string } = {}): Runtime {
   loadDotEnv();
   const config = loadConfig();
-  if (overrides.environment && !process.env.SENTRY_ENVIRONMENT) config.sentryEnvironment = overrides.environment;
+  if (!process.env.SENTRY_ENVIRONMENT?.trim()) {
+    // Mock runs get their own environment so they can never be mistaken for model measurements in Sentry.
+    config.sentryEnvironment = config.model ? (overrides.environment ?? config.sentryEnvironment) : "mock";
+  }
   const sentry = initSentry(config);
   const dataset = buildDataset({ seed: config.seed, guestCount: config.guestCount });
   const model = createModelClient(config);
