@@ -154,7 +154,7 @@ A test initialises the real SDK with an in-memory transport and inspects the env
 - Anything in the Sentry UI. There was no Sentry account to test with, so screen names in `OWNER-TODO.md` come from the docs and the challenge page.
 - Whether Sentry truncates or drops very large attributes on ingest. The 20,000 character cap is a precaution.
 - Whether Sentry's price lists recognise a given open-weight model id.
-- How Sentry's dashboards treat custom numeric attributes such as `agent.context.tokens.tool_results_stale`. The docs imply any span attribute can be queried in Explore; this was not tried.
+- How Sentry's dashboards treat custom numeric attributes such as `agent.context.size.tool_results_stale`. The docs imply any span attribute can be queried in Explore; this was not tried.
 
 ## 3. What other people built
 

@@ -288,8 +288,8 @@ export function agentSpanEnd(summary: TurnSummary, capture: CaptureSettings): At
     "agent.tool_calls": summary.toolCalls,
     "agent.tool_errors": summary.toolErrors,
     // Run totals live under agent.* so they are never added to the per-call gen_ai.usage.* numbers.
-    "agent.usage.input_tokens": summary.inputTokens,
-    "agent.usage.output_tokens": summary.outputTokens,
+    "agent.usage.input_total": summary.inputTokens,
+    "agent.usage.output_total": summary.outputTokens,
     "agent.usage.estimated": summary.usageEstimated,
   };
   if (summary.costUsd !== undefined) attributes["agent.cost.usd"] = summary.costUsd;
@@ -373,12 +373,12 @@ export function chatSpanEnd(input: ChatSpanInput, response: ChatResponse, cost: 
   }
 
   const tokens = scaleLedgerToTokens(contextLedgerChars(input.messages, input.tools), usage.inputTokens);
-  attributes["agent.context.tokens.system"] = tokens.system;
-  attributes["agent.context.tokens.tool_definitions"] = tokens.toolDefinitions;
-  attributes["agent.context.tokens.user"] = tokens.user;
-  attributes["agent.context.tokens.assistant"] = tokens.assistant;
-  attributes["agent.context.tokens.tool_results_current"] = tokens.toolResultsCurrent;
-  attributes["agent.context.tokens.tool_results_stale"] = tokens.toolResultsStale;
+  attributes["agent.context.size.system"] = tokens.system;
+  attributes["agent.context.size.tool_definitions"] = tokens.toolDefinitions;
+  attributes["agent.context.size.user"] = tokens.user;
+  attributes["agent.context.size.assistant"] = tokens.assistant;
+  attributes["agent.context.size.tool_results_current"] = tokens.toolResultsCurrent;
+  attributes["agent.context.size.tool_results_stale"] = tokens.toolResultsStale;
 
   if (capture.content) {
     attributes["gen_ai.output.messages"] = messagesAttribute(toSentryMessages([response.message]), capture.maxAttributeChars).json;
@@ -424,7 +424,7 @@ export interface ToolOutcome {
 export function toolSpanEnd(outcome: ToolOutcome, capture: CaptureSettings): Attributes {
   const attributes: Attributes = {
     "agent.tool.result_chars": outcome.content.length,
-    "agent.tool.result_tokens_est": Math.ceil(outcome.content.length / 4),
+    "agent.tool.result_size_est": Math.ceil(outcome.content.length / 4),
     "agent.tool.blocked_by_loop_guard": outcome.blockedByLoopGuard,
   };
   if (outcome.error) {

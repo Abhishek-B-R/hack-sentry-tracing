@@ -156,12 +156,12 @@ if (outcome.error) span.setStatus({ code: SPAN_STATUS_ERROR, message: "internal_
 1. *What the input tokens are made of.* Sentry tells me a model call used 9,000 input tokens. It cannot know why. So every chat span also records the split by source:
 
    ```
-   agent.context.tokens.system
-   agent.context.tokens.tool_definitions
-   agent.context.tokens.user
-   agent.context.tokens.assistant
-   agent.context.tokens.tool_results_current    tool output from this turn
-   agent.context.tokens.tool_results_stale      tool output from earlier turns, sent again
+   agent.context.size.system
+   agent.context.size.tool_definitions
+   agent.context.size.user
+   agent.context.size.assistant
+   agent.context.size.tool_results_current    tool output from this turn
+   agent.context.size.tool_results_stale      tool output from earlier turns, sent again
    ```
 
    The split is done by character share and scaled to the real token count from the endpoint, so the six numbers add up to `gen_ai.usage.input_tokens`.
@@ -279,7 +279,7 @@ The context ledger for the next model call, from the results file, shows what th
 | User and assistant messages | 48 |
 | Tool results | 13,814 |
 
-[[SHOT-10: a v1 gen_ai.chat span with the agent.context.tokens.* attributes visible]]
+[[SHOT-10: a v1 gen_ai.chat span with the agent.context.size.* attributes visible]]
 
 92% of that call was guest rows, sent so the model could count them. It counted wrong, identically, in all three runs: 76 confirmed (it is 115), 34 veg (58), 8 Jain (15) and 34 non-veg (42). A model counting hundreds of JSON rows by eye is not reliable, and that is the second cost of this design.
 

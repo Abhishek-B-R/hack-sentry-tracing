@@ -129,7 +129,7 @@ describe("spans sent to Sentry", () => {
     const output = JSON.parse(String(attr(firstChat, "gen_ai.output.messages"))) as SentryMessage[];
     assert.equal(output[0]?.parts[0]?.type, "tool_call");
     assert.ok(JSON.parse(String(attr(firstChat, "gen_ai.tool.definitions"))).length >= 6);
-    assert.equal(typeof attr(firstChat, "agent.context.tokens.tool_definitions"), "number");
+    assert.equal(typeof attr(firstChat, "agent.context.size.tool_definitions"), "number");
 
     const calculate = tools.find((span) => attr(span, "gen_ai.tool.name") === "calculate");
     assert.ok(calculate);
@@ -196,7 +196,7 @@ describe("spans sent to Sentry", () => {
 
     const lastTurnChats = spans.filter((span) => attr(span, "sentry.op") === "gen_ai.chat" && attr(span, "agent.turn") === 3);
     assert.ok(lastTurnChats.length > 0);
-    assert.ok(lastTurnChats.every((span) => Number(attr(span, "agent.context.tokens.tool_results_stale")) > 1_000), "v1 re-sends the turn 1 guest dump on turn 3");
+    assert.ok(lastTurnChats.every((span) => Number(attr(span, "agent.context.size.tool_results_stale")) > 1_000), "v1 re-sends the turn 1 guest dump on turn 3");
   });
 
   it("keeps content out of spans when capture is off", async () => {

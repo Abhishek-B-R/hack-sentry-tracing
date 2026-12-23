@@ -122,10 +122,10 @@ All from `bench-results/<your run>.md` unless marked Sentry.
 | N-48 | Sentry. Tools dashboard, v1, row for `check_venue_availability`. |
 | N-49 | Per-turn table, `sangeet-headcount`, v1, tokens in. |
 | N-50 | Sentry. `search_guests` span in that trace: `agent.tool.result_chars`. |
-| N-51 to N-54 | Sentry. The `chat` span after that tool span: `agent.context.tokens.system`, `.tool_definitions`, `.user` plus `.assistant`, `.tool_results_current` plus `.tool_results_stale`. |
+| N-51 to N-54 | Sentry. The `chat` span after that tool span: `agent.context.size.system`, `.tool_definitions`, `.user` plus `.assistant`, `.tool_results_current` plus `.tool_results_stale`. |
 | N-55 | N-54 divided by that span's `gen_ai.usage.input_tokens`. |
 | N-56 to N-58 | Per-turn table, `hotel-rooms`, v1, turns 1 to 3, tokens in. |
-| N-59 | Sentry. v1 `hotel-rooms` turn 3, first `chat` span: `agent.context.tokens.tool_results_stale`. |
+| N-59 | Sentry. v1 `hotel-rooms` turn 3, first `chat` span: `agent.context.size.tool_results_stale`. |
 | N-60, N-61 | Sentry. Tools dashboard, v1, `search_guests` average duration, and one typical span. |
 | N-62 | Sentry. A typical `chat` span duration. |
 | N-63 | Totals table: v1 time inside tools divided by v1 latency. |
@@ -155,7 +155,7 @@ To find a specific benchmark trace: each task run has the conversation id `bench
 | SHOT-07 | v1 `venue-check` trace | The run of red `check_venue_availability` spans. This is the strongest image; consider it for the cover. |
 | SHOT-08 | One failed `check_venue_availability` span | `error.type`, `agent.tool.error_message`, `gen_ai.tool.call.result` in one frame. |
 | SHOT-09 | Dashboards > AI Agents > Tools, v1 | Tool calls, tool errors, per-tool table. |
-| SHOT-10 | v1 `chat` span after `search_guests` | The `agent.context.tokens.*` attributes. |
+| SHOT-10 | v1 `chat` span after `search_guests` | The `agent.context.size.*` attributes. |
 | SHOT-11 | Conversations, v1 `hotel-rooms` | The three turns. |
 | SHOT-12 | v2 `venue-check` trace | Compare with SHOT-07. |
 | SHOT-13 | Conversations, v2 `hotel-rooms` | Compare with SHOT-11. |
