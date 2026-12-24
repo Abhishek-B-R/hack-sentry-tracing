@@ -264,6 +264,18 @@ describe("message conversion", () => {
     assert.equal(messagesAttribute(big.slice(0, 2), 20_000).truncated, false);
   });
 
+  it("stays under a small cap even when the first user message is long and full of characters JSON escapes", () => {
+    const messages: SentryMessage[] = [
+      { role: "user", parts: [{ type: "text", content: '"\\'.repeat(3_000) }] },
+      ...Array.from({ length: 12 }, (_, index): SentryMessage => ({ role: "tool", parts: [{ type: "tool_call_response", id: `c${index}`, name: "search_guests", content: "y".repeat(5_000) }] })),
+    ];
+    for (const cap of [400, 500, 800, 2_000]) {
+      const capped = messagesAttribute(messages, cap);
+      assert.ok(capped.json.length <= cap, `cap ${cap}: got ${capped.json.length}`);
+      JSON.parse(capped.json);
+    }
+  });
+
   it("truncateText says how much was cut", () => {
     assert.equal(truncateText("short", 10), "short");
     assert.match(truncateText("a".repeat(50), 10), /^a{10} \.\.\.\[40 more chars not sent to Sentry\]$/);

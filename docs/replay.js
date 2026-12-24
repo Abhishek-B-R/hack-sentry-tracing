@@ -65,7 +65,12 @@ function renderTotals(rows) {
     line.append(name, el("td", "", format(a, before)), el("td", "", format(b, after)));
     let change = "";
     let tone = "";
-    if (a !== 0 && before.length > 0 && after.length > 0) {
+    if (label === "Correct turns" && before.length > 0 && after.length > 0) {
+      // A count of right answers: the difference in turns says more than a percentage of a small base.
+      const delta = b - a;
+      change = delta === 0 ? "" : `${delta > 0 ? "+" : ""}${delta} ${Math.abs(delta) === 1 ? "turn" : "turns"}`;
+      if (delta !== 0) tone = delta > 0 ? "better" : "worse";
+    } else if (a !== 0 && before.length > 0 && after.length > 0) {
       const percent = ((b - a) / a) * 100;
       change = `${percent > 0 ? "+" : ""}${percent.toFixed(1)}%`;
       if (percent !== 0) tone = percent > 0 === Boolean(higherIsBetter) ? "better" : "worse";

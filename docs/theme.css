@@ -75,7 +75,7 @@ h3 { font-size: 19px; font-weight: 700; }
 .masthead { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: end; justify-content: space-between; padding: 22px 0 14px; border-bottom: 3px solid var(--ink); }
 .masthead p { margin: 2px 0 0; color: var(--muted); max-width: 70ch; }
 .masthead nav { display: flex; gap: 16px; font-weight: 600; }
-.banner { margin: 14px 0 0; padding: 10px 14px; background: var(--warn-soft); color: var(--warn-ink); border-left: 5px solid var(--c-current); font-weight: 600; overflow-wrap: anywhere; }
+.banner { margin: 14px 0 0; padding: 10px 14px; background: var(--warn-soft); color: var(--warn-ink); border-radius: 4px; font-weight: 600; overflow-wrap: anywhere; }
 
 button, input { font: inherit; }
 button { cursor: pointer; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); padding: 7px 13px; min-height: 36px; }

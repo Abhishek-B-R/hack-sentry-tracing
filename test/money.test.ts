@@ -26,6 +26,21 @@ describe("parseAmountINR", () => {
     assert.throws(() => parseAmountINR("to be confirmed"), AmountParseError);
     assert.throws(() => parseAmountINR(""), AmountParseError);
   });
+
+  it("accepts international grouping as well as Indian grouping", () => {
+    assert.equal(parseAmountINR("₹1,234,567"), 1_234_567);
+    assert.equal(parseAmountINR("₹12,34,567"), 1_234_567);
+  });
+
+  it("refuses commas in places no grouping puts them, instead of dropping them", () => {
+    for (const text of ["1,2,3", "₹1,50,00", "12,,000", ",500", "1,5 lakh"]) {
+      assert.throws(() => parseAmountINR(text), AmountParseError, text);
+    }
+  });
+
+  it("refuses amounts too large to hold exactly", () => {
+    assert.throws(() => parseAmountINR("99999999999999 crore"), AmountParseError);
+  });
 });
 
 describe("parseAmountNaive (the v1 bug)", () => {
@@ -43,6 +58,9 @@ describe("formatINR", () => {
     assert.equal(formatINR(999), "₹999");
     assert.equal(formatINR(1_000), "₹1,000");
     assert.equal(formatINR(-121_975), "-₹1,21,975");
+  });
+  it("groups numbers too large for exact integer digits instead of printing an exponent", () => {
+    assert.equal(formatINR(1e21), "₹1,00,00,00,00,00,00,00,00,00,000");
   });
   it("round-trips through the parser", () => {
     for (const value of [0, 7, 1_150, 65_000, 450_000, 3_538_000, 12_000_000]) assert.equal(parseAmountINR(formatINR(value)), value);

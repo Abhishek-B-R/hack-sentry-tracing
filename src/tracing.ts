@@ -163,9 +163,21 @@ export function messagesAttribute(messages: readonly SentryMessage[], maxChars: 
   const firstUser = messages.find((message) => message.role === "user");
   let budget = maxChars - 200;
   if (firstUser) {
-    const head: SentryMessage = { role: "user", parts: firstUser.parts.map((part) => ("content" in part ? { ...part, content: truncateText(part.content, 500) } : part)) };
-    kept.push(head);
-    budget -= JSON.stringify(head).length;
+    // Escaping can make the JSON of a text much longer than the text, so shrink the head until it fits.
+    for (const headChars of [500, 125, 32, 0]) {
+      const head: SentryMessage = {
+        role: "user",
+        parts: firstUser.parts.map((part) => ("content" in part ? { ...part, content: truncateText(part.content, headChars) } : part)),
+      };
+      const size = JSON.stringify(head).length;
+      if (size <= budget || headChars === 0) {
+        if (size <= budget) {
+          kept.push(head);
+          budget -= size;
+        }
+        break;
+      }
+    }
   }
   const tail: SentryMessage[] = [];
   for (let index = messages.length - 1; index >= 0; index -= 1) {

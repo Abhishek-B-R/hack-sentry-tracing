@@ -11,6 +11,10 @@ The repo holds two versions of the same agent:
 
 Both send the same spans to Sentry, so the two can be compared there by agent name. This is an entry for the DEV [Sentry Agent Tracing Challenge](https://dev.to/challenges/sentry-2026-12-02).
 
+- The write-up: [My wedding agent got 0 of 30 answers right, and almost every span was green](https://dev.to/abhishek_br/my-wedding-agent-got-0-of-30-answers-right-and-almost-every-span-was-green-40de)
+- Replay of the real benchmark run, step by step: https://shaadi-desk.abhishekbr.workers.dev/replay
+- The demo in your browser, on the scripted mock model: https://shaadi-desk.abhishekbr.workers.dev
+
 ## Run it
 
 Needs Node 22.18 or newer. Nothing else: no build step, no database, no API key.
@@ -45,7 +49,7 @@ One question from the terminal, with every step printed.
 npm test
 ```
 
-134 tests, all offline.
+139 tests, all offline.
 
 The demo asks v1 and v2 the same question and draws both turns as span waterfalls on one scale: token counts, cost when prices are set, failed spans in red with the error the model was never told, and a verdict for the sample questions. Bars can be sized by tokens or by time.
 
@@ -149,7 +153,7 @@ src/cli.ts                one question from the terminal
 docs/                     static replay page for a benchmark run, and the trace view both pages share
 docs/ui/                  screenshots of the interface
 scripts/build-static.mjs  builds dist-static/, the demo and replay page with no server
-test/                     134 offline tests, including the real SDK's envelopes
+test/                     139 offline tests, including the real SDK's envelopes
 ```
 
 The write-up is in `POST.md`.

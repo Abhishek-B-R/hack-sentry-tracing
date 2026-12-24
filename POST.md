@@ -166,7 +166,7 @@ The same ten turns, three runs each, on `meta-llama/llama-3.3-70b-instruct`:
 
 | Total over all turns | v1 | v2 | Change |
 |---|---|---|---|
-| Correct turns | 1 of 30 | 24 of 30 | |
+| Correct turns | 1 of 30 (0 when read by hand, see below) | 24 of 30 | |
 | Model calls | 77 | 79 | +2.6% |
 | Tool calls | 51 | 58 | +13.7% |
 | Tool errors | 8 | 3 | -62.5% |
@@ -353,7 +353,26 @@ Also: v2 still sometimes sent `null` as a tool's arguments (all three of its too
 
 ## Traces and Screenshots
 
-The screenshots are inline above, next to the claim each one supports.
+Every screenshot is inline above, next to the claim it supports. This is the index, so each one can be checked against the run it came from on the replay page.
+
+| Screenshot | What it shows | Section |
+|---|---|---|
+| v1 ledger trace, `ledger_summary` open | Every span green, tool result already wrong | Intro |
+| Full v1 trace | `invoke_agent` root with `chat` and `execute_tool` children | How I traced |
+| One `chat` span | Model, input and output tokens, Sentry's cost estimate | How I traced |
+| AI Agents Overview, two views | Both agents over the benchmark window, 1,037,790 tokens | What the Traces Showed, 1 |
+| v1 venue trace, failed tool span open | `check_venue_availability` with status error | Problem 2 |
+| Attributes of that failed span | `error.type` and `agent.tool.error_message` next to what the model was told | Problem 2 |
+| v1 `chat` span after `search_guests` | The six `agent.context.size.*` attributes | Problem 3 |
+| Conversations, v1 `hotel-rooms` | Three turns, 37K tokens | Problem 4 |
+| v2 venue trace | Two small tool calls, no error | How I fixed it |
+| Conversations, v2 `hotel-rooms` | The same three turns, 13K tokens | How I fixed it |
+
+How to find the same traces in Sentry:
+
+- Every benchmark task is one conversation, with an id like `bench-my089wp5-v1-venue-check-r2` (version, task, run). Searching `gen_ai.conversation.id:*v1-venue-check-r2*` in Explore > Traces opens that run.
+- Wrong answers with no error: `gen_ai.operation.name:invoke_agent gen_ai.agent.name:shaadi-desk-v1 eval.correct:false`. Swap in `shaadi-desk-v2` for the second version.
+- The replay page shows the same runs step by step, with the same conversation ids at the bottom of each column.
 
 
 

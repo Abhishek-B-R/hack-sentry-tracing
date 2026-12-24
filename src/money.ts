@@ -34,6 +34,9 @@ export function parseAmountNaive(text: string): number {
   return Number.isNaN(value) ? 0 : value;
 }
 
+/** Commas in Indian grouping (12,34,567) or international grouping (1,234,567). */
+const VALID_GROUPING = /^(?:\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)$/;
+
 /** What may follow an amount without changing it: "/-", "only", "per plate". */
 const HARMLESS_SUFFIX = /^(?:\/-)?\s*(?:only|per plate|\/\s*plate)?\.?$/;
 
@@ -42,11 +45,16 @@ const HARMLESS_SUFFIX = /^(?:\/-)?\s*(?:only|per plate|\/\s*plate)?\.?$/;
  * whole rupees, and throws when any part of the text was not understood.
  */
 export function parseAmountINR(text: string): number {
-  const cleaned = text
+  const withoutCurrency = text
     .toLowerCase()
     .replace(/₹|rs\.?|inr/g, " ")
-    .replace(/,/g, "")
     .trim();
+  const grouped = /^[\d,]+/.exec(withoutCurrency)?.[0] ?? "";
+  if (grouped.includes(",") && !VALID_GROUPING.test(grouped)) {
+    // "1,2,3" is not a way anyone writes 123. Dropping the commas would read it as a number nobody wrote.
+    throw new AmountParseError(`Cannot read the digit grouping in "${text}"`);
+  }
+  const cleaned = withoutCurrency.replace(/,/g, "");
   const match = new RegExp(`^(\\d+(?:\\.\\d+)?)\\s*(${UNIT_PATTERN})?\\b`).exec(cleaned);
   if (!match || match[1] === undefined) {
     throw new AmountParseError(`Cannot read "${text}" as a rupee amount`);
@@ -59,13 +67,17 @@ export function parseAmountINR(text: string): number {
   if (multiplier === undefined) {
     throw new AmountParseError(`Unknown unit in "${text}"`);
   }
-  return Math.round(Number(match[1]) * multiplier);
+  const rupees = Math.round(Number(match[1]) * multiplier);
+  if (!Number.isSafeInteger(rupees)) throw new AmountParseError(`"${text}" is too large to be a rupee amount`);
+  return rupees;
 }
 
 /** 3140000 -> "₹31,40,000" (Indian grouping: last three digits, then pairs). */
 export function formatINR(rupees: number): string {
   const rounded = Math.round(rupees);
   const sign = rounded < 0 ? "-" : "";
+  // String(1e21) is "1e+21"; grouping its characters would print nonsense. Intl knows Indian grouping for any size.
+  if (!Number.isSafeInteger(rounded)) return `${sign}₹${Math.abs(rounded).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
   const digits = String(Math.abs(rounded));
   if (digits.length <= 3) return `${sign}₹${digits}`;
   const lastThree = digits.slice(-3);
