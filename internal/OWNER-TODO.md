@@ -35,11 +35,7 @@ npx wrangler deploy --assets dist-static --name shaadi-desk --compatibility-date
 
 Afterwards open one image URL from the post, for example `/shots/shot-07-v1-venue-check-failed-call.jpg`, and check it still loads. Every image in the post is served from this site.
 
-**Sat 26 Dec: decide about `internal/` (2 min).** The repository is public and the post links it. `internal/` holds these working notes, including judge-style scoring. You removed working notes from the repository on 23 Dec. If you want them out again:
-
-```bash
-git rm -r --cached internal && echo "internal/" >> .gitignore && git commit -am "Keep working notes out of the repository" && git push
-```
+**Decided 24 Dec 2026, 11:30 PM IST: `internal/` stays in the public repository.** Nothing to do.
 
 **Sun 27 Dec, 8:00 PM: final check (10 min).** Follow `internal/SUBMIT-DAY.md`.
 
