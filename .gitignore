@@ -7,6 +7,6 @@ docs/results.mock.json
 *.log
 .DS_Store
 dist-static/
-RESEARCH.md
-IDEA.md
-OWNER-TODO.md
+/RESEARCH.md
+/IDEA.md
+/OWNER-TODO.md
