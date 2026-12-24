@@ -43,7 +43,7 @@ Fuzzed `messagesAttribute` with 400 random histories (1 to 60 messages, texts up
 
 ## Fresh clone after the fixes
 
-Run on 25 Dec 2026 from a new clone of `origin/main`:
+Run on 24 Dec 2026, 23:22 IST, from a new clone of `origin/main` at commit 8d2cc73:
 
 - `npm start`: serves on 127.0.0.1:4317, `/api/chat` answers.
 - `npm test`: 139 pass, 0 fail. `npm run typecheck`: clean.

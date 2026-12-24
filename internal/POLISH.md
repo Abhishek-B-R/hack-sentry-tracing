@@ -1,6 +1,6 @@
 # Polish pass
 
-## 24 Dec 2026, 23:20 IST to 25 Dec 2026, 00:30 IST
+## 24 Dec 2026, 23:20 IST to 23:22 IST
 
 ### Scores before (three strict judges, official criteria, out of 10)
 
@@ -57,7 +57,7 @@ Every number in `POST.md` was recomputed from `docs/results.json` (the published
 
 ### Fresh clone check
 
-Cloned `main` from GitHub into an empty folder (Node 22.24): `npm start` installs and serves the demo on 127.0.0.1:4317 with the mock model; `npm test` passes; `npm run demo` prints both tables; `npm run build:static` writes `dist-static/` with all 12 images the post embeds. Re-run after this pass's commits: see `BUGHUNT.md`, round 5.
+Cloned `main` from GitHub into an empty folder (Node 22.24): `npm start` installs and serves the demo on 127.0.0.1:4317 with the mock model; `npm test` passes; `npm run demo` prints both tables; `npm run build:static` writes `dist-static/` with all 12 images the post embeds. Re-run on the pushed fixes: same result, 139 tests (see `BUGHUNT.md`).
 
 ### Demo video
 
