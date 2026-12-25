@@ -1,5 +1,14 @@
 # Owner to-do
 
+## Decisions made without asking (25 Dec 2026, 3:45 PM IST)
+
+- **Commit 8eb5490 on `main` carries a co-author trailer naming an AI tool.** History on `main` was not rewritten, because that needs a force push to a public branch. A newer commit now sits on top, so the repository front page no longer shows it. The post's last line already discloses AI tool use, so this is consistent with the disclosure. If you want it gone anyway, that is your call and needs a force push; otherwise do nothing.
+- **No changes to the app, tests or `POST.md` in this pass.** Everything checked matched; only the notes changed.
+
+## Final pass, 25 Dec 2026, 3:40 PM IST: same state, owner steps still open
+
+Rules pages read again: deadline (27 Dec, 11:59 PM PST = **28 Dec, 1:29 PM IST**), the three criteria, the tie break and "Use of AI is allowed" are unchanged. Live post: still not edited, 0 reactions, the one comment still unanswered. Live site: still the 23 Dec build, so **the redeploy is still needed**. Fresh clone of `main`: `npm start` serves and answers, `npm test` 140 pass, typecheck clean, `npm run demo` prints, `npm run build:static` writes all 12 post images. The current build, served locally, shows "+23 turns", "16,465 tok" and the retry sentence on desktop and phone with no console errors, and the README screenshot matches it. No keys in files or history, no `.env` tracked, no em or en dashes. Next steps: `internal/SUBMIT-DAY.md`.
+
 ## Final readiness pass, 25 Dec 2026: rules unchanged, no blocker
 
 All three official pages read again on 25 Dec 2026 (UTC). Same deadline (**Mon 28 Dec 2026, 1:29 PM IST**), same required elements, same three judging criteria and tie break, no entry fee, India not excluded, no closure or extension notice. The live post is still unedited (0 reactions, 1 unanswered comment) and the live site still serves the 23 Dec build.

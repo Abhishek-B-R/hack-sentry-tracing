@@ -146,3 +146,12 @@ Without the owner's edit and redeploy, judges see none of this: the post on DEV 
 - Fixed: the eight README screenshots in `docs/ui/` showed a mock replay and the old banner. Retaken from the current build.
 - `POST.md`: two code fences now carry `plaintext`, as on the live post, so the only differences left are the front matter and the three pastes.
 - Screenshots checked again for org slug, email, DSN or key: none. History and tracked files scanned for keys: only the fake DSNs in tests. No em or en dashes in any tracked text file.
+
+## 25 Dec 2026, 3:40 PM IST: last readiness check
+
+- Rules pages: unchanged (deadline, criteria, tie break, AI use allowed).
+- Live post (DEV API): `edited_at` empty, so the three pastes are still waiting; the diff against `POST.md` is exactly those three plus the front matter. One comment, no reply.
+- Live site: all pages and 12 images return 200 logged out, but it is still the 23 Dec build (live `demo-replay.gif` differs from the repository's). Redeploy still needed.
+- Fresh clone of `main`: README commands run as written; 140 tests pass; typecheck clean; static build complete.
+- Chromium, desktop and iPhone 13, local current build: "+23 turns", "16,465 tok", retry sentence, venue spans, no console errors, no sideways scroll. README screenshot matches.
+- Secrets and dashes scan: clean. No code changes needed.
