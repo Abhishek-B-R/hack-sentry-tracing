@@ -1,5 +1,9 @@
 # Owner to-do
 
+## Rules re-checked 25 Dec 2026: no change, no blocker
+
+All three official pages were read again. Same deadline (**28 Dec 2026, 1:29 PM IST**), same criteria, no entry fee, India not excluded, no closure or extension notice. The live post is still unedited: none of the fixes below are visible to judges until you paste them and redeploy.
+
 ## Changes on the official pages (checked 24 Dec 2026, 23:20 IST)
 
 No change to dates, criteria, required elements or eligibility since the notes of 23 Dec. Deadline is still **27 Dec 2026, 11:59 PM PST = 28 Dec 2026, 1:29 PM IST**. Two points worth knowing that the earlier notes did not stress:
@@ -11,11 +15,12 @@ The rules do not say whether edits after the deadline count. Finish every edit t
 
 ## Steps, in order (all times IST)
 
-**Fri 25 Dec, by 9:00 PM: update the live DEV post (15 min).** The post is already published; these are edits.
+**Fri 25 Dec, by 9:00 PM: update the live DEV post (20 min).** The post is already published; these are edits.
 1. Open the post's edit page on DEV.
 2. Replace the whole "## Traces and Screenshots" section with the one in `POST.md` (the screenshot index and the three "How to find" lines).
 3. In the totals table, change the cell `1 of 30` to `1 of 30 (0 when read by hand, see below)`.
-4. Save, then open the post logged out and check the table and images.
+4. Under "A headcount cost 16,378 input tokens", replace the line `The context ledger for the next model call, from the results file, shows what that did:` with the line from `POST.md` that starts `The turn took two model calls:`. Without it the table under that heading adds up to 14,993, not 16,378.
+5. Save, then open the post logged out and check the tables and images.
 
 **Fri 25 Dec, by 9:00 PM: reply to the one comment (5 min).** raju_dandigam suggested a tool-level invariant (`paid_total <= agreed_total`). Reply in your own words. Replies keep the post active, and ties are broken by positive reactions.
 
@@ -23,7 +28,7 @@ The rules do not say whether edits after the deadline count. Finish every edit t
 
 **Sat 26 Dec: optional, check the "tokens" mystery (10 min).** The post says attributes named `agent.context.tokens.*` never arrived. One cause worth checking: Sentry's server-side data scrubbing, which treats keys containing words like "token" as sensitive. Look at Project Settings > Security & Privacy. If that is the cause, one sentence in "What I did not expect" saying so makes the finding complete. If not sure, leave the post as it is.
 
-**Sat 26 Dec: optional, redeploy the live site (10 min).** Makes the replay page show "+23 turns" instead of "+2300.0%" and drops the banner side border. Pull `main`, then:
+**Sat 26 Dec, by 6:00 PM: redeploy the live site (10 min). Recommended, no longer optional.** The live site still runs the 23 Dec build. A redeploy makes the replay page show "+23 turns" instead of "+2300.0%", makes the top span of each turn show the turn's real token total (it showed a larger summed figure, for example 26,783 over a turn of 16,465), adds one sentence to the demo banner explaining why v1 often gets the mock questions right, and drops the banner side border. Pull `main`, then:
 
 ```bash
 npm run build:static
@@ -33,7 +38,7 @@ npm run build:static
 npx wrangler deploy --assets dist-static --name shaadi-desk --compatibility-date 2026-12-23
 ```
 
-Afterwards open one image URL from the post, for example `/shots/shot-07-v1-venue-check-failed-call.jpg`, and check it still loads. Every image in the post is served from this site.
+Afterwards open one image URL from the post, for example `/shots/shot-07-v1-venue-check-failed-call.jpg`, and check it still loads. Every image in the post is served from this site. Then open /replay: the Correct turns row should say "+23 turns" and the first turn's v1 top span should say "16,465 tok".
 
 **Decided 24 Dec 2026, 11:30 PM IST: `internal/` stays in the public repository.** Nothing to do.
 

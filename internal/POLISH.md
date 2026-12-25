@@ -62,3 +62,75 @@ Cloned `main` from GitHub into an empty folder (Node 22.24): `npm start` install
 ### Demo video
 
 Not required. The rules ask for "a video or a working link", and the post has two working links plus a clip. No script written.
+
+## 25 Dec 2026: independent judge review
+
+### Rules re-checked
+
+All three official pages were read again on 25 Dec 2026 (UTC). Last updated dates are unchanged: challenge page 17 Dec, contest rules 7 Dec (UTC timestamp; the brief's 8 Dec is the same edit in IST), official rules 16 Dec. Deadline, prizes, the three judging criteria, the tie break by positive reactions, the excluded countries (India not among them), no entry fee and "Use of AI is allowed as long as all other rules are followed" all match `BRIEF.md`. No closure, extension or change notice. Nothing blocks the entry.
+
+The live post, read through the DEV API on 25 Dec: `edited_at` is empty, 0 reactions, 1 comment. The `POST.md` changes from 24 Dec are **not live yet**: the live "Traces and Screenshots" section is still one sentence and the totals cell still reads `1 of 30`. Apart from those two changes and the front matter, the live body matches `POST.md` line for line.
+
+### The first two minutes, as a judge
+
+Read from the DEV post, then the links in it, on a desktop screen.
+
+| Time | What the judge sees | Verdict |
+|---|---|---|
+| 0:00 to 0:15 | Title, the submission line, the agent's confident wrong answer | Strong hook. The quote with "₹-1,21,975.20 is still due" sells the problem in one line. |
+| 0:15 to 0:35 | First Sentry screenshot: a green trace with the wrong tool output | Exactly what criterion 1 asks for, on the first screen. |
+| 0:35 to 1:10 | What I Built, data, model, harness, how it was measured | Clear. Long for a judge skimming 100 entries. |
+| 1:10 to 1:30 | The replay clip (4.3 MB GIF from the workers.dev site) | Loads in about a second on broadband. Slow on mobile data. |
+| 1:30 to 2:00 | Clicks the replay link (loads in 0.3 s) and the demo link (1.8 s), then "Venue availability and capacity" | Both work, no console errors. On the demo, v1 answers the venue question **correctly**, which contradicts the post unless the judge reads the banner. |
+
+### Points lost, by criterion (live post and live site as they are today)
+
+**1. Meaningful use of Sentry Agent Tracing: 8.0**
+- The post says error status "is what makes it show up in the Tools dashboard" but shows no Tools dashboard (owner step, needs a Sentry sign in).
+- The context ledger screenshot is from a trace sent after the rename, not from the benchmark run. The post says so honestly, but a judge still sees the key custom attribute only on a later trace.
+- "What I did not expect" leaves the dropped `agent.context.tokens.*` attributes unexplained. A Sentry engineer judging will suspect server side data scrubbing of keys containing "token". The owner can confirm in Project Settings > Security & Privacy (already in OWNER-TODO).
+- No Models dashboard view; cost appears on one span screenshot only.
+
+**2. How clearly the traces are explained: 7.5**
+- The required "Traces and Screenshots" section is one sentence on the live post (fix waiting in `POST.md`).
+- Title says 0 of 30, live table says 1 of 30 (fix waiting in `POST.md`).
+- **New:** the heading "A headcount cost 16,378 input tokens" sits on a table whose rows add up to 14,993. Both numbers are right (16,378 is the whole turn, 14,993 is its second model call), but the post never says so. A judge who adds the rows sees a mismatch.
+- **New:** on the replay page the root span of every turn showed a token figure larger than the turn's real total, for example "26,783 tok" over a turn whose header says 16,378 in and 87 out. The root label summed the bars, and a tool's bar is an estimate of text that is counted again in the next model call's input.
+- The replay totals still show "+2300.0%" for correct turns on the live site (fixed in the repo on 24 Dec, needs a redeploy).
+- A 17 minute read. Not a rule problem; a skim risk.
+
+**3. Originality and creativity: 8.0**
+- The setting (an Indian wedding, lakh and crore amounts, WhatsApp quotes) and the "green but wrong" angle are distinctive.
+- A before/after benchmark of two agent versions is a common entry shape.
+- The mock demo shows v1 right on 8 of 10 sample questions, which blunts the story for a judge who tries the demo before reading.
+
+**Score before this pass: 7.8** (8.0, 7.5, 8.0).
+
+### Fixed in this pass
+
+1. **Replay and demo root span label** (`docs/trace.js`). On the token scale the root span now shows the turn's real total (input plus output tokens), so it agrees with the numbers above it: 16,465 tok for the turn above, not 26,783. Bar lengths are unchanged. Each tool span's token value now has a tooltip saying it is an estimate from the result's length and is counted again in the next model call. Regression test added: `labels a turn's root span with its real token count, not the sum of the bars`.
+2. **Mock banner on the demo** (`web/app.js`). One more sentence: the mock keeps retrying a failed tool until it works, so v1 often ends up right there, and the real model often did not retry, with a pointer to Run replay. No run figures are hard coded, so it cannot go stale.
+3. **Headcount paragraph** (`POST.md`). One sentence before the table: the turn took two model calls, 1,385 input tokens to ask for the guest list and 14,993 for the call that read it, and the table is the second call. Checked against `docs/results.json` (all three v1 runs are identical). **Owner pastes this into DEV** (OWNER-TODO).
+4. README test count updated to 140.
+
+Checks after the fixes: `npm test` 140 pass, 0 fail; `npm run typecheck` clean; `npm run build:static` builds; both static pages loaded in Chromium with no console errors; replay root labels read "16,465 tok" and "3,390 tok" for the first turn, matching the stats above them; the replay totals show "+23 turns".
+
+All post figures checked again against `docs/results.json` where they touch the changes: the 8 v1 and 3 v2 tool errors and which ones were retried; v1's three `null` argument failures with no retry and v2's three with a correct retry; 41,272 result characters for the sangeet search; 1 of 30 v1 turns marked correct.
+
+### Score after
+
+| Criterion | Live today | After the owner pastes the three `POST.md` edits and redeploys |
+|---|---|---|
+| 1. Meaningful use of Sentry Agent Tracing | 8.0 | 8.0 (8.5 with a Tools dashboard screenshot) |
+| 2. How clearly the traces are explained | 7.5 | 8.5 |
+| 3. Originality and creativity | 8.0 | 8.2 |
+| **Mean** | **7.8** | **8.2** |
+
+Without the owner's edit and redeploy, judges see none of this: the post on DEV and the site on workers.dev are what get judged.
+
+### Risks left
+
+- The live post is unedited. The three edits are the biggest gain left and take about 15 minutes.
+- The live site still runs the 23 Dec build. A redeploy is needed for "+23 turns", the root span label, the banner sentence and the banner without a side border. Every image in the post is served from that site, so check one image URL after deploying.
+- 0 reactions. Ties go to positive reactions; replying to the open comment keeps the post visible.
+- The Sentry figures not checkable from the repository ($0.47, $0.077, the 29 and 6 searches) rest on the owner's Sentry project.

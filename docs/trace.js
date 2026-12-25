@@ -30,6 +30,16 @@ export function spanSize(step, scale) {
 
 export const traceSize = (run, scale) => run.steps.reduce((total, step) => total + spanSize(step, scale), 0);
 
+/**
+ * The label on a turn's root span. On the token scale this is the turn's real token count, not the
+ * sum of the bars: a tool's bar is an estimate of text that is counted again in the next model call's input.
+ */
+export function rootLabel(run, scale) {
+  return scale === "time" ? formatMs(run.durationMs) : `${formatInt(run.inputTokens + run.outputTokens)} tok`;
+}
+
+const TOOL_TOKENS_HINT = "Estimated from the result's length (about 4 characters a token). These tokens are counted again in the next model call's input.";
+
 /** Short sentences on how the two versions differed on one question. */
 export function compare(before, after) {
   if (!before || !after || before.error || after.error) return [];
@@ -117,7 +127,7 @@ function waterfall(run, scale, total) {
   const fill = el("span", "bar");
   fill.style.width = `${(whole / total) * 100}%`;
   track.append(fill);
-  rootRow.append(el("span", "name", `invoke_agent ${AGENTS[run.mode]}`), track, el("span", "value", scale === "time" ? formatMs(run.durationMs) : `${formatInt(whole)} tok`));
+  rootRow.append(el("span", "name", `invoke_agent ${AGENTS[run.mode]}`), track, el("span", "value", rootLabel(run, scale)));
   root.append(rootRow);
   list.append(root);
 
@@ -127,7 +137,9 @@ function waterfall(run, scale, total) {
     const box = el("details");
     const row = el("summary", "row");
     const name = step.kind === "model" ? "chat" : `execute_tool ${step.name}`;
-    row.append(el("span", "name", `${name}${failedStep(step) ? " (error)" : ""}`), bar(step, scale, offset, total), el("span", "value", valueText(step, scale)));
+    const value = el("span", "value", valueText(step, scale));
+    if (scale === "tokens" && step.kind === "tool") value.title = TOOL_TOKENS_HINT;
+    row.append(el("span", "name", `${name}${failedStep(step) ? " (error)" : ""}`), bar(step, scale, offset, total), value);
     box.append(row, details(step));
     item.append(box);
     if (step.kind === "tool" && !step.ok) {

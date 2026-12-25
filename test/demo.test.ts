@@ -64,4 +64,23 @@ describe("static build", () => {
     const notes = compare(await run("before"), await run("after"));
     assert.ok(notes.includes("v1 answered wrong"), notes.join(", "));
   });
+
+  it("labels a turn's root span with its real token count, not the sum of the bars", async () => {
+    const { rootLabel, traceSize } = await import(new URL("../docs/trace.js", import.meta.url).href);
+    // v1's sangeet headcount from the published run: two model calls and one large tool result.
+    const run = {
+      inputTokens: 16378,
+      outputTokens: 87,
+      durationMs: 3889.18,
+      steps: [
+        { kind: "model", inputTokens: 1385, outputTokens: 33, durationMs: 1874.53 },
+        { kind: "tool", resultChars: 41272, durationMs: 64.96 },
+        { kind: "model", inputTokens: 14993, outputTokens: 54, durationMs: 1946.98 },
+      ],
+    };
+    // The bars add the tool result's estimate on top of the next call's input, which already holds it.
+    assert.equal(traceSize(run, "tokens"), 26783);
+    assert.equal(rootLabel(run, "tokens"), "16,465 tok");
+    assert.equal(rootLabel(run, "time"), "3.89 s");
+  });
 });

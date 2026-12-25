@@ -100,7 +100,7 @@ async function init() {
   try {
     const info = await loadInfo();
     const notes = [];
-    if (info.isMockModel) notes.push("Mock model in use: a script, not a language model. It only answers the sample questions, and its token counts and timings are estimates, not measurements.");
+    if (info.isMockModel) notes.push("Mock model in use: a script, not a language model. It only answers the sample questions, and its token counts and timings are estimates, not measurements. It keeps retrying a failed tool until it works, so v1 often ends up right here. The real model often did not retry: see Run replay.");
     else notes.push(`Model: ${info.model} via ${info.provider}.`);
     notes.push(`${info.guestCount} synthetic guests.`);
     if (info.inBrowser) notes.push("This copy runs entirely in your browser and sends no traces.");

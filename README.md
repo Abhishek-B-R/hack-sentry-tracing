@@ -49,7 +49,7 @@ One question from the terminal, with every step printed.
 npm test
 ```
 
-139 tests, all offline.
+140 tests, all offline.
 
 The demo asks v1 and v2 the same question and draws both turns as span waterfalls on one scale: token counts, cost when prices are set, failed spans in red with the error the model was never told, and a verdict for the sample questions. Bars can be sized by tokens or by time.
 
@@ -153,7 +153,7 @@ src/cli.ts                one question from the terminal
 docs/                     static replay page for a benchmark run, and the trace view both pages share
 docs/ui/                  screenshots of the interface
 scripts/build-static.mjs  builds dist-static/, the demo and replay page with no server
-test/                     139 offline tests, including the real SDK's envelopes
+test/                     140 offline tests, including the real SDK's envelopes
 ```
 
 The write-up is in `POST.md`.

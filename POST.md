@@ -259,7 +259,7 @@ Across the v1 runs `check_venue_availability` was called twice and errored twice
 
 To answer "how many guests have confirmed for the sangeet", v1 called `search_guests`, which returned every matching guest with every field, as pretty-printed JSON. The tool span shows the size: `agent.tool.result_chars` is 41,272.
 
-The context ledger for the next model call, from the results file, shows what that did:
+The turn took two model calls: 1,385 input tokens to ask for the guest list, then 14,993 for the call that read it. The context ledger for that second call, from the results file:
 
 | Source | Tokens |
 |---|---|
