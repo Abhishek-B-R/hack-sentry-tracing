@@ -134,3 +134,15 @@ Without the owner's edit and redeploy, judges see none of this: the post on DEV 
 - The live site still runs the 23 Dec build. A redeploy is needed for "+23 turns", the root span label, the banner sentence and the banner without a side border. Every image in the post is served from that site, so check one image URL after deploying.
 - 0 reactions. Ties go to positive reactions; replying to the open comment keeps the post visible.
 - The Sentry figures not checkable from the repository ($0.47, $0.077, the 29 and 6 searches) rest on the owner's Sentry project.
+
+## 25 Dec 2026: final readiness pass
+
+- Official pages read again: no change (see the top of `OWNER-TODO.md`).
+- Walked the submission as the owner will: every field is listed with its status in `SUBMISSION.md`. Title 75 characters, 4 tags, disclosure is the last line, no login needed anywhere.
+- Links: the post, the challenge page, the repository, the demo, /replay and all 12 post images return 200 logged out.
+- Cold start in Chromium, desktop (1366 wide) and phone (iPhone 13): the live site loads with no console errors and no sideways scroll, but still shows the 23 Dec build ("+2300.0%", "26,783 tok", no retry sentence). The current build, served locally, shows "+23 turns", "16,465 tok" and the retry sentence, also with no errors. **Redeploy needed.**
+- Fresh clone of `main`: `npm start` serves and `/api/chat` answers, `npm test` 140 pass, `npm run demo` prints the table, `npm run build:static` writes all 12 post images. README runs as written.
+- Fixed: the replay clip in the post (`docs/shots/demo-replay.gif`) showed the old replay ("+2300.0%", summed root labels). Re-recorded from the current build in the same order (totals, sangeet-headcount, venue-check, hotel-rooms), same size and file name, 0.8 MB instead of 4.3 MB, which also helps judges on mobile data. Shows up with the redeploy.
+- Fixed: the eight README screenshots in `docs/ui/` showed a mock replay and the old banner. Retaken from the current build.
+- `POST.md`: two code fences now carry `plaintext`, as on the live post, so the only differences left are the front matter and the three pastes.
+- Screenshots checked again for org slug, email, DSN or key: none. History and tracked files scanned for keys: only the fake DSNs in tests. No em or en dashes in any tracked text file.

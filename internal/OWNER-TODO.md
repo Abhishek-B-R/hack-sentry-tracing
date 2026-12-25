@@ -1,5 +1,11 @@
 # Owner to-do
 
+## Final readiness pass, 25 Dec 2026: rules unchanged, no blocker
+
+All three official pages read again on 25 Dec 2026 (UTC). Same deadline (**Mon 28 Dec 2026, 1:29 PM IST**), same required elements, same three judging criteria and tie break, no entry fee, India not excluded, no closure or extension notice. The live post is still unedited (0 reactions, 1 unanswered comment) and the live site still serves the 23 Dec build.
+
+New in this pass: the replay clip in the post (`/shots/demo-replay.gif`) was re-recorded from the current build, so after the redeploy it shows "+23 turns" like the replay page does, and it is 0.8 MB instead of 4.3 MB. The post links the same file name, so nothing in the post changes. The README screenshots were refreshed too. Field by field status: `internal/SUBMISSION.md`. Times: `internal/SUBMIT-DAY.md`.
+
 ## Rules re-checked 25 Dec 2026: no change, no blocker
 
 All three official pages were read again. Same deadline (**28 Dec 2026, 1:29 PM IST**), same criteria, no entry fee, India not excluded, no closure or extension notice. The live post is still unedited: none of the fixes below are visible to judges until you paste them and redeploy.
@@ -17,7 +23,7 @@ The rules do not say whether edits after the deadline count. Finish every edit t
 
 **Fri 25 Dec, by 9:00 PM: update the live DEV post (20 min).** The post is already published; these are edits.
 1. Open the post's edit page on DEV.
-2. Replace the whole "## Traces and Screenshots" section with the one in `POST.md` (the screenshot index and the three "How to find" lines).
+2. Never paste the front matter at the top of `POST.md` (it says `published: false`). Replace the whole "## Traces and Screenshots" section with the one in `POST.md` (the screenshot index and the three "How to find" lines).
 3. In the totals table, change the cell `1 of 30` to `1 of 30 (0 when read by hand, see below)`.
 4. Under "A headcount cost 16,378 input tokens", replace the line `The context ledger for the next model call, from the results file, shows what that did:` with the line from `POST.md` that starts `The turn took two model calls:`. Without it the table under that heading adds up to 14,993, not 16,378.
 5. Save, then open the post logged out and check the tables and images.
@@ -28,7 +34,7 @@ The rules do not say whether edits after the deadline count. Finish every edit t
 
 **Sat 26 Dec: optional, check the "tokens" mystery (10 min).** The post says attributes named `agent.context.tokens.*` never arrived. One cause worth checking: Sentry's server-side data scrubbing, which treats keys containing words like "token" as sensitive. Look at Project Settings > Security & Privacy. If that is the cause, one sentence in "What I did not expect" saying so makes the finding complete. If not sure, leave the post as it is.
 
-**Sat 26 Dec, by 6:00 PM: redeploy the live site (10 min). Recommended, no longer optional.** The live site still runs the 23 Dec build. A redeploy makes the replay page show "+23 turns" instead of "+2300.0%", makes the top span of each turn show the turn's real token total (it showed a larger summed figure, for example 26,783 over a turn of 16,465), adds one sentence to the demo banner explaining why v1 often gets the mock questions right, and drops the banner side border. Pull `main`, then:
+**Sat 26 Dec, by 6:00 PM: redeploy the live site (10 min). Recommended, no longer optional.** The live site still runs the 23 Dec build. A redeploy makes the replay page show "+23 turns" instead of "+2300.0%", makes the top span of each turn show the turn's real token total (it showed a larger summed figure, for example 26,783 over a turn of 16,465), adds one sentence to the demo banner explaining why v1 often gets the mock questions right, drops the banner side border, and serves the re-recorded replay clip that the post embeds. Pull `main`, then:
 
 ```bash
 npm run build:static

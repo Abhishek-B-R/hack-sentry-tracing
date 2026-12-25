@@ -99,7 +99,7 @@ Sentry.init({
 
 One user turn becomes one tree of spans:
 
-```
+```plaintext
 invoke_agent shaadi-desk-v1            one user turn
   chat <model>                         one model request
     POST <provider>                    the HTTP call (added by the SDK)
@@ -141,7 +141,7 @@ if (outcome.error) span.setStatus({ code: SPAN_STATUS_ERROR, message: "internal_
 
 1. *What the input tokens are made of.* Sentry tells me a model call used 9,000 input tokens. It cannot know why. So every chat span also records the split by source:
 
-   ```
+   ```plaintext
    agent.context.size.system
    agent.context.size.tool_definitions
    agent.context.size.user
